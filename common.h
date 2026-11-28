@@ -57,6 +57,12 @@ void delete_event(int idx);
 */
 void add_member(char name[]);
 
+/* 멤버 삭제 함수
+- idx: 삭제할 멤버의 인덱스
++ 이벤트 내의 멤버도 같이 삭제함(결제자 제외)
+*/
+int delete_member(int idx);
+
 /* --------------- Calculation.c --------------- */
 
 extern int eventCost[MAX_EVENTS]; // 이벤트별 총 결제 금액 배열
@@ -69,10 +75,6 @@ int optimizeTransfers(int memberCount);
 
 int saveData(const char *filename);
 int loadData(const char *filename);
-
-/* --------------- MemberEdit.c --------------- */
-
-int delete_member(int idx);
 
 /* ---------------- EqualSplit.c --------------- */
 
