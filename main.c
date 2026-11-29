@@ -53,7 +53,7 @@ int WINAPI wWinMain(
     main_hwnd = CreateWindowExW( // 메인 창 생성
         0,
         MAIN_CLASS,
-        NULL,
+        L"FAIRLY",
         WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX,
         CW_USEDEFAULT,
         CW_USEDEFAULT,
@@ -551,7 +551,7 @@ HWND EventRegisterPage(HINSTANCE hInstance, HWND parent) { // 이벤트 등록 �
         WS_EX_CLIENTEDGE,
         L"EDIT",
         NULL,
-        WS_VISIBLE | WS_CHILD | ES_AUTOHSCROLL | WS_BORDER,
+        WS_VISIBLE | WS_CHILD | ES_AUTOHSCROLL | WS_BORDER | ES_NUMBER,
         50,
         190,
         350,
