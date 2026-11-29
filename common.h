@@ -61,7 +61,13 @@ void add_member(char name[]);
 
 extern int eventCost[MAX_EVENTS]; // 이벤트별 총 결제 금액 배열
 extern Transfer trans[MAX_MEMBERS]; // 송금 내역 배열
+extern int totalCost[MAX_MEMBERS]; // 각 멤버별 송금 관계 +-
 
+/*
+- event: 작성 된 이벤트 구조체
+- memberCount: 전체 멤버 수
+- eventCount: 이벤트 수
+ */
 int calculate(struct Event *event, int memberCount, int eventCount);
 int optimizeTransfers(int memberCount);
 
