@@ -6,10 +6,12 @@ int Member_index = 0;
 
 HWND main_hwnd = NULL;
 HWND MainPage_hwnd = NULL;
+HWND GroupManagePage_hwnd = NULL;
 HWND CreateGroupPage_hwnd = NULL;
 HWND EventRegisterPage_hwnd = NULL;
-HWND MemberPanel_hwnd = NULL;
 HWND MemberContent_hwnd = NULL;
+HWND EventListContent_hwnd = NULL;
+HWND member_count_hwnd = NULL;
 
 LRESULT CALLBACK Default_Proc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
 LRESULT CALLBACK Page_Proc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
@@ -17,13 +19,15 @@ LRESULT CALLBACK ScrollPanel_Proc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lP
 void RegisterPageClass(HINSTANCE hInstance);
 void RegisterScrollPanelClass(HINSTANCE hInstance);
 HWND CreatePageWindow(HINSTANCE hInstance, HWND parent);
-HWND CreateScrollPanel(HINSTANCE hInstance, HWND parent, int nMax);
+HWND CreateScrollPanel(HINSTANCE hInstance, HWND parent, int nMax, int y);
 HWND AddMemberList(HINSTANCE hInstance, HWND parent);
 void DeleteMemberList(HWND Member[]);
 void SignupMember(HWND Member[], char Signup[][NAME_LEN]);
 HWND MainPage(HINSTANCE hInstance, HWND parent);
 HWND CreateGroupPage(HINSTANCE hInstance, HWND parent);
+HWND GroupManagePage(HINSTANCE hInstance, HWND parent);
 HWND EventRegisterPage(HINSTANCE hInstance, HWND parent);
+void UpdateMemberCount(void);
 
 int WINAPI wWinMain(
     HINSTANCE hInstance,
@@ -41,6 +45,7 @@ int WINAPI wWinMain(
 	RegisterClassW(&wc);		//창 클래스 등록
 	RegisterPageClass(hInstance);
 	RegisterScrollPanelClass(hInstance);
+    GroupManagePage_hwnd = GroupManagePage(hInstance, main_hwnd);
 
     main_hwnd = CreateWindowExW( // 메인 창 생성
         0,
@@ -63,10 +68,10 @@ int WINAPI wWinMain(
     MainPage_hwnd = MainPage(hInstance, main_hwnd);
     CreateGroupPage_hwnd = CreateGroupPage(hInstance, main_hwnd);
     EventRegisterPage_hwnd = EventRegisterPage(hInstance, main_hwnd);
+    GroupManagePage_hwnd = GroupManagePage(hInstance, main_hwnd);
 
     ShowWindow(main_hwnd, SW_SHOW);
     ShowWindow(MainPage_hwnd, SW_SHOW);
-    // ShowWindow(EventRegisterPage_hwnd, SW_SHOW);
 
     MSG msg = {0};
 
@@ -133,7 +138,14 @@ LRESULT CALLBACK Page_Proc( // 페이지 창 프로시저
 
             case 2005:
                 SignupMember(Member, members);
+                UpdateMemberCount();
+                ShowWindow(CreateGroupPage_hwnd, SW_HIDE);
+                ShowWindow(GroupManagePage_hwnd, SW_SHOW);
                 break;
+
+            case 4002:
+                ShowWindow(GroupManagePage_hwnd, SW_HIDE);
+                ShowWindow(EventRegisterPage_hwnd, SW_SHOW);
             }
         }
         break; // 수정(추가)
@@ -241,7 +253,7 @@ HWND CreatePageWindow(HINSTANCE hInstance, HWND parent) {		//페이지 창 생�
 	);
 }
 
-HWND CreateScrollPanel(HINSTANCE hInstance, HWND parent, int nMax) {		//스크롤 패널 생성 함수
+HWND CreateScrollPanel(HINSTANCE hInstance, HWND parent, int nMax, int y) {		//스크롤 패널 생성 함수
 	SCROLLINFO si = { 0 };
 
 	HWND ScrollPanel_hwnd = CreateWindowExW(
@@ -250,7 +262,7 @@ HWND CreateScrollPanel(HINSTANCE hInstance, HWND parent, int nMax) {		//스크�
 		NULL,
 		WS_CHILD | WS_VISIBLE | WS_BORDER | WS_VSCROLL,
 		40,
-		250,
+		y,
 		600,
 		350,
 		parent,
@@ -415,7 +427,7 @@ HWND MainPage(HINSTANCE hInstance, HWND parent) { // 메인 페이지 함수
 HWND CreateGroupPage(HINSTANCE hInstance, HWND parent) { // 그룹 생성 페이지 함수
     HWND CreateGroupPage_hwnd = CreatePageWindow(hInstance, parent);
 
-	HWND ScrollPanel_hwnd = CreateScrollPanel(hInstance, CreateGroupPage_hwnd, 6020);
+	HWND ScrollPanel_hwnd = CreateScrollPanel(hInstance, CreateGroupPage_hwnd, 6020, 250);
 
 	MemberContent_hwnd = CreateWindowExW(
 		0,
@@ -425,12 +437,10 @@ HWND CreateGroupPage(HINSTANCE hInstance, HWND parent) { // 그룹 생성 페이
 		0,
 		0,
 		600,
-		6090,
+		6020,
 		ScrollPanel_hwnd,
 		NULL,
 		hInstance,
-		NULL
-	);
 		NULL
 	);
 
@@ -522,12 +532,85 @@ HWND EventRegisterPage(HINSTANCE hInstance, HWND parent) { // 이벤트 등록 �
         EventRegisterPage_hwnd,
         (HMENU)3002,
         hInstance,
+        NULL);
+
 	return EventRegisterPage_hwnd;
 }
 
 HWND GroupManagePage(HINSTANCE hInstance, HWND parent) {			//그룹 관리 페이지
+    wchar_t member_count[11];
+    wchar_t total_spending[20];
+
+    swprintf_s(member_count, 10, L"멤버 수: %d명", Member_index);
+
 	HWND GroupManagePage_hwnd = CreatePageWindow(hInstance, parent);
+    HWND EventListPanel_hwnd = CreateScrollPanel(hInstance, GroupManagePage_hwnd, 6020, 350);
 
+    EventListContent_hwnd = CreateWindowExW(
+        0,
+        L"STATIC",
+        NULL,
+        WS_CHILD | WS_VISIBLE,
+        0,
+        0,
+        600,
+        6020,
+        EventListPanel_hwnd,
+        NULL,
+        hInstance,
+        NULL
+    );
 
-}	return EventRegisterPage_hwnd;
+    CreateWindowExW(
+        0,
+        L"BUTTON",
+        L"멤버 관리",
+        WS_VISIBLE | WS_CHILD | BS_PUSHBUTTON,
+        500,
+        245,
+        120,
+        35,
+        GroupManagePage_hwnd,
+        (HMENU)4001,
+        hInstance,
+        NULL);
+
+    CreateWindowExW(
+        0,
+        L"BUTTON",
+        L"새 지출 등록",
+        WS_VISIBLE | WS_CHILD | BS_PUSHBUTTON,
+        500,
+        290,
+        120,
+        35,
+        GroupManagePage_hwnd,
+        (HMENU)4002,
+        hInstance,
+        NULL);
+
+    member_count_hwnd = CreateWindowExW(
+        0,
+        L"STATIC",
+        NULL,
+        WS_CHILD | WS_VISIBLE | SS_LEFT,
+        50,
+        250,
+        90,
+        20,
+        GroupManagePage_hwnd,
+        NULL,
+        hInstance,
+        NULL);
+
+    SetWindowTextW(member_count_hwnd, member_count);
+
+	return GroupManagePage_hwnd;
+}
+
+void UpdateMemberCount(void) {          //멤버 수 갱신 함수(중복 호출이 필요해서 분리)
+    wchar_t member_count[11];
+    swprintf_s(member_count, 10, L"멤버 수: %d명", Member_index);
+
+    SetWindowTextW(member_count_hwnd, member_count);
 }
