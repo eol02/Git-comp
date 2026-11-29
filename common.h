@@ -57,6 +57,12 @@ void delete_event(int idx);
 */
 void add_member(char name[]);
 
+/* 멤버 수정 함수
+- idx: 수정할 멤버의 인덱스
+- name: 수정할 이름
+*/
+void update_member(int idx, char name[]);
+
 /* 멤버 삭제 함수
 - idx: 삭제할 멤버의 인덱스
 + 이벤트 내의 멤버도 같이 삭제함(결제자 제외)

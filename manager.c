@@ -43,6 +43,10 @@ void add_member(char name[]) {
     strcpy(members[idx], name);
 }
 
+void update_member(int idx, char name[]) {
+    strcpy(members[idx], name);
+}
+
 int delete_member(int idx) {
     if (idx < 0 || idx >= member_count) {
         return 0;
