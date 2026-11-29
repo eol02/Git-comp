@@ -1,7 +1,8 @@
 #include "common.h"
 #include <Windows.h>
 
-HWND Member[MAX_MEMBERS] = {0};
+HWND Member[MAX_MEMBERS] = { 0 };
+HWND Contributor[MAX_MEMBERS] = { 0 };
 int Member_index = 0;
 
 HWND main_hwnd = NULL;
@@ -22,6 +23,7 @@ void RegisterPageClass(HINSTANCE hInstance);
 void RegisterScrollPanelClass(HINSTANCE hInstance);
 HWND CreatePageWindow(HINSTANCE hInstance, HWND parent);
 HWND CreateScrollPanel(HINSTANCE hInstance, HWND parent, int nMax, int y, int height);
+void LoadMemberList(HINSTANCE hInstance, HWND parent);
 HWND AddMemberList(HINSTANCE hInstance, HWND parent);
 void DeleteMemberList(HWND Member[]);
 void SignupMember(HWND Member[], char Signup[][NAME_LEN]);
@@ -153,6 +155,7 @@ LRESULT CALLBACK Page_Proc( // 페이지 창 프로시저
             case 4002:
                 EventRegisterPage_hwnd = EventRegisterPage(GetModuleHandleW(NULL), main_hwnd);
                 LoadPayer();
+                LoadMemberList(GetModuleHandleW(NULL), MemberListContent_hwnd);
                 ShowWindow(GroupManagePage_hwnd, SW_HIDE);
                 ShowWindow(EventRegisterPage_hwnd, SW_SHOW);
                 break;
@@ -343,6 +346,59 @@ HWND AddMemberList(HINSTANCE hInstance, HWND parent) { // 멤버 목록 추가 �
             NULL);
 
         return Member;
+    }
+}
+
+void LoadMemberList(HINSTANCE hInstance, HWND parent) {         //이벤트 페이지에 멤버 리스트 불러오기
+    wchar_t name[NAME_LEN];
+
+    for (int i = 0; i < Member_index; i++) {
+        MultiByteToWideChar(CP_UTF8, 0, members[i], -1, name, NAME_LEN);
+
+        HWND Contributor_hwnd = CreateWindowExW(
+            0,
+            L"STATIC",
+            NULL,
+            WS_CHILD | WS_BORDER | WS_VISIBLE,
+            15,
+            10 + i * (55 + 10),
+            550,
+            55,
+            parent,
+            NULL,
+            hInstance,
+            NULL);
+
+        HWND name_hwnd = CreateWindowExW(
+            0,
+            L"STATIC",
+            NULL,
+            WS_CHILD | WS_VISIBLE | SS_LEFT,
+            30,
+            17,
+            70,
+            20,
+            Contributor_hwnd,
+            NULL,
+            hInstance,
+            NULL);
+
+        CreateWindowExW(
+            0,
+            L"BUTTON",
+            NULL,
+            WS_VISIBLE | WS_CHILD | BS_AUTOCHECKBOX,
+            10,
+            20,
+            15,
+            15,
+            Contributor_hwnd,
+            (HMENU)3006,
+            hInstance,
+            NULL);
+
+        SetWindowTextW(name_hwnd, name);
+        Contributor[i] = Contributor_hwnd;
     }
 }
 
