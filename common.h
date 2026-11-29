@@ -2,7 +2,9 @@
 #define COMMON_H
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #define MAX_MEMBERS 100
 #define MAX_EVENTS 100
@@ -59,7 +61,13 @@ void add_member(char name[]);
 
 extern int eventCost[MAX_EVENTS]; // 이벤트별 총 결제 금액 배열
 extern Transfer trans[MAX_MEMBERS]; // 송금 내역 배열
+extern int totalCost[MAX_MEMBERS]; // 각 멤버별 송금 관계 +-
 
+/*
+- event: 작성 된 이벤트 구조체
+- memberCount: 전체 멤버 수
+- eventCount: 이벤트 수
+ */
 int calculate(struct Event *event, int memberCount, int eventCount);
 int optimizeTransfers(int memberCount);
 
@@ -71,5 +79,32 @@ int loadData(const char *filename);
 /* --------------- MemberEdit.c --------------- */
 
 int delete_member(int idx);
+
+/* ---------------- EqualSplit.c --------------- */
+
+/*균등 분할 함수
+- total: 분배 금액
+- checks: 분배할 인원 수(check된 인원 수)
+- costs[]: 분배할 인원들의 금액을 담을 배열(입력시에 기존 누적된 금액을 입력)
+- unit: 분배 금액 단위 (잉여 금액의 자릿수) (일단은 1로 고정, 후에 분할 단위를 추가 할 경우 사용)
+*/
+int equalSplit(int total, int checks, int costs[], int unit);
+
+/* ---------------- Discount.c --------------- */
+
+/*
+- price: 아이템 원래 가격
+- type: 할인 종류 (1: 정액 할인, 2: 정률 할인)
+- value: 할인 값 (0 <= 정액 할인 < price, 0 <= 정률 할인 <= 100)
+*/
+int itemDiscount(int price, int type, int value);
+
+/*
+- costs[]: 멤버별 소비 금액
+- checks: 참여한 멤버 수 (할인이 적용될 멤버 수)
+- type: 할인 종류 (1: 정액 할인, 2: 정률 할인)
+- value: 할인 값 (0 <= 정액 할인 < 결제 금액, 0 <= 정률 할인 <= 100)
+*/
+int totalDiscount(int costs[], int checks, int type, int value);
 
 #endif
