@@ -7,39 +7,44 @@ int member_count = 0; // 전체 인원 수
 
 /* --------------- EVENT --------------- */
 
-void create_event(char title[], int payer, int members_idx[], int checks, int costs[]) {
+int create_event(char title[], int payer, int members_idx[], int checks, int costs[]) {
     if (event_count < 0 || event_count >= MAX_EVENTS) {
-        return;
+        return 0;
     }
     if (title == NULL || title[0] == '\0' || strlen(title) >= TITLE_LEN) {
-        return;
+        return 0;
     }
     if (payer < 0 || payer >= member_count || members_idx == NULL || costs == NULL || checks <= 0 || checks > member_count) {
-        return;
+        return 0;
     }
     for (int i = 0; i < checks; i++) {
         if (members_idx[i] < 0 || members_idx[i] >= member_count || costs[i] < 0) {
-            return;
+            return 0;
         }
     }
 
     int idx = event_count++;
-    update_event(idx, title, payer, members_idx, checks, costs);
+    if (!update_event(idx, title, payer, members_idx, checks, costs)) {
+        event_count--;
+        return 0;
+    }
+
+    return 1;
 }
 
-void update_event(int idx, char title[], int payer, int members_idx[], int checks, int costs[]) {
+int update_event(int idx, char title[], int payer, int members_idx[], int checks, int costs[]) {
     if (idx < 0 || idx >= event_count) {
-        return;
+        return 0;
     }
     if (title == NULL || title[0] == '\0' || strlen(title) >= TITLE_LEN) {
-        return;
+        return 0;
     }
     if (payer < 0 || payer >= member_count || members_idx == NULL || costs == NULL || checks <= 0 || checks > member_count) {
-        return;
+        return 0;
     }
     for (int i = 0; i < checks; i++) {
         if (members_idx[i] < 0 || members_idx[i] >= member_count || costs[i] < 0) {
-            return;
+            return 0;
         }
     }
 
@@ -56,11 +61,13 @@ void update_event(int idx, char title[], int payer, int members_idx[], int check
         events[idx].participants[m_idx] = 1;
         events[idx].costs[m_idx] = costs[i];
     }
+
+    return 1;
 }
 
-void delete_event(int idx) {
+int delete_event(int idx) {
     if (idx < 0 || idx >= event_count) {
-        return;
+        return 0;
     }
 
     // 삭제한 위치 뒤의 이벤트들을 한 칸씩 앞으로 이동
@@ -71,31 +78,37 @@ void delete_event(int idx) {
     // 이동 후 마지막 인덱스에 남은 잔여 데이터 초기화
     memset(&events[event_count - 1], 0, sizeof(events[event_count - 1]));
     event_count--;
+
+    return 1;
 }
 
 /* --------------- MEMBER --------------- */
 
-void add_member(char name[]) {
+int add_member(char name[]) {
     if (member_count < 0 || member_count >= MAX_MEMBERS) {
-        return;
+        return 0;
     }
     if (name == NULL || name[0] == '\0' || strlen(name) >= NAME_LEN) {
-        return;
+        return 0;
     }
 
     int idx = member_count++;
     strcpy(members[idx], name);
+
+    return 1;
 }
 
-void update_member(int idx, char name[]) {
+int update_member(int idx, char name[]) {
     if (idx < 0 || idx >= member_count) {
-        return;
+        return 0;
     }
     if (name == NULL || name[0] == '\0' || strlen(name) >= NAME_LEN) {
-        return;
+        return 0;
     }
 
     strcpy(members[idx], name);
+
+    return 1;
 }
 
 int delete_member(int idx) {

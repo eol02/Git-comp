@@ -38,34 +38,40 @@ extern int member_count; // 전체 인원 수
 - checks: ui에서 체크된 인원 수(ex.3)
 - members_idx[]: ui에서 체크된 인원의 인덱스 번호들(ex.{1,2,4})
 - costs[]: members_idx와 같은 순서로 배치된 각각의 금액(ex.{1000,2000,4000}, 즉 1:1000원, 2:2000원, 4:4000원)
+- 반환값: 성공 시 1, 실패 시 0
 */
-void create_event(char title[], int payer, int members_idx[], int checks, int costs[]);
+int create_event(char title[], int payer, int members_idx[], int checks, int costs[]);
 
 /* 이벤트 수정 함수
 - idx: 수정할 이벤트의 인덱스 값
 - 나머지 create_event와 인자 동일
+- 반환값: 성공 시 1, 실패 시 0
 */
-void update_event(int idx, char title[], int payer, int members_idx[], int checks, int costs[]);
+int update_event(int idx, char title[], int payer, int members_idx[], int checks, int costs[]);
 
 /* 이벤트 삭제 함수
 - idx: 삭제할 이벤트의 인덱스 값
+- 반환값: 성공 시 1, 실패 시 0
 */
-void delete_event(int idx);
+int delete_event(int idx);
 
 /* 멤버 추가 함수
 - name: 추가할 멤버의 이름
+- 반환값: 성공 시 1, 실패 시 0
 */
-void add_member(char name[]);
+int add_member(char name[]);
 
 /* 멤버 수정 함수
 - idx: 수정할 멤버의 인덱스
 - name: 수정할 이름
+- 반환값: 성공 시 1, 실패 시 0
 */
-void update_member(int idx, char name[]);
+int update_member(int idx, char name[]);
 
 /* 멤버 삭제 함수
 - idx: 삭제할 멤버의 인덱스
 + 이벤트 내의 멤버도 같이 삭제함(결제자 제외)
+- 반환값: 성공 시 1, 실패 시 0
 */
 int delete_member(int idx);
 
