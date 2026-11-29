@@ -17,7 +17,9 @@ LRESULT CALLBACK Default_Proc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam
 LRESULT CALLBACK Page_Proc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
 LRESULT CALLBACK ScrollPanel_Proc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
 void RegisterPageClass(HINSTANCE hInstance);
+void RegisterScrollPanelClass(HINSTANCE hInstance);
 HWND CreatePageWindow(HINSTANCE hInstance, HWND parent);
+HWND CreateScrollPanel(HINSTANCE hInstance, HWND parent, int nMax);
 HWND AddMemberList(HINSTANCE hInstance, HWND parent);
 void DeleteMemberList(HWND Member[]);
 void SignupMember(HWND Member[], char Signup[][NAME_LEN]);
@@ -41,6 +43,7 @@ int WINAPI wWinMain(
 
 	RegisterClassW(&wc);		//창 클래스 등록
 	RegisterPageClass(hInstance);
+	RegisterScrollPanelClass(hInstance);
 
 	main_hwnd = CreateWindowExW(		//메인 창 생성
 		0,
@@ -161,17 +164,6 @@ LRESULT CALLBACK ScrollPanel_Proc(			//스크롤 패널 프로시저
 	GetScrollInfo(hwnd, SB_VERT, &si);
 
 	switch(uMsg){
-		case WM_CREATE:
-			si.fMask = SIF_RANGE | SIF_PAGE | SIF_POS;
-			si.nMin = 0;
-			si.nMax = 6020;
-			si.nPage = 350;
-			si.nPos = 0;
-
-			SetScrollInfo(hwnd, SB_VERT, &si, TRUE);
-			
-			return 0;
-
 		case WM_VSCROLL:
 			switch (LOWORD(wParam)) {
 				case SB_LINEUP:
@@ -196,7 +188,7 @@ LRESULT CALLBACK ScrollPanel_Proc(			//스크롤 패널 프로시저
 			}
 			
 			si.nPos = SetScrollInfo(hwnd, SB_VERT, &si, TRUE);
-			SetWindowPos(MemberContent_hwnd, NULL,
+			SetWindowPos(GetWindow(hwnd, GW_CHILD), NULL,
 				0, -si.nPos, 0, 0,
 				SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
 			return 0;
@@ -204,7 +196,7 @@ LRESULT CALLBACK ScrollPanel_Proc(			//스크롤 패널 프로시저
 		case WM_MOUSEWHEEL:
 			si.nPos -= GET_WHEEL_DELTA_WPARAM(wParam);
 			si.nPos = SetScrollInfo(hwnd, SB_VERT, &si, TRUE);
-			SetWindowPos(MemberContent_hwnd, NULL,
+			SetWindowPos(GetWindow(hwnd, GW_CHILD), NULL,
 				0, -si.nPos, 0, 0,
 				SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
 			return 0;
@@ -214,12 +206,23 @@ LRESULT CALLBACK ScrollPanel_Proc(			//스크롤 패널 프로시저
 	return DefWindowProcW(hwnd, uMsg, wParam, lParam);
 }
 
-void RegisterPageClass(HINSTANCE hInstance) {
+void RegisterPageClass(HINSTANCE hInstance) {			//페이지 클래스 등록 함수
 	WNDCLASSW wc = { 0 };
 
 	wc.lpfnWndProc = Page_Proc;
 	wc.hInstance = hInstance;
 	wc.lpszClassName = L"Page_Class";
+	wc.hbrBackground = (HBRUSH)(COLOR_WINDOW + 1);
+
+	RegisterClassW(&wc);
+}
+
+void RegisterScrollPanelClass(HINSTANCE hInstance) {		//스크롤 패널 클래스 등록 함수
+	WNDCLASSW wc = { 0 };
+
+	wc.lpfnWndProc = ScrollPanel_Proc;
+	wc.hInstance = hInstance;
+	wc.lpszClassName = L"ScrollPanel_Class";
 	wc.hbrBackground = (HBRUSH)(COLOR_WINDOW + 1);
 
 	RegisterClassW(&wc);
@@ -243,6 +246,35 @@ HWND CreatePageWindow(HINSTANCE hInstance, HWND parent) {		//페이지 창 생�
 		hInstance,
 		NULL
 	);
+}
+
+HWND CreateScrollPanel(HINSTANCE hInstance, HWND parent, int nMax) {		//스크롤 패널 생성 함수
+	SCROLLINFO si = { 0 };
+
+	HWND ScrollPanel_hwnd = CreateWindowExW(
+		0,
+		L"ScrollPanel_Class",
+		NULL,
+		WS_CHILD | WS_VISIBLE | WS_BORDER | WS_VSCROLL,
+		40,
+		250,
+		600,
+		350,
+		parent,
+		NULL,
+		hInstance,
+		NULL
+	);
+
+	si.fMask = SIF_RANGE | SIF_PAGE | SIF_POS;
+	si.nMin = 0;
+	si.nMax = nMax;
+	si.nPage = 350;
+	si.nPos = 0;
+
+	SetScrollInfo(ScrollPanel_hwnd, SB_VERT, &si, TRUE);
+
+	return ScrollPanel_hwnd;
 }
 
 HWND AddMemberList(HINSTANCE hInstance, HWND parent) {		//멤버 목록 추가 함수
@@ -385,29 +417,7 @@ HWND MainPage(HINSTANCE hInstance, HWND parent) {			//메인 페이지 함수
 HWND CreateGroupPage(HINSTANCE hInstance, HWND parent) {			//그룹 생성 페이지 함수
 	HWND CreateGroupPage_hwnd = CreatePageWindow(hInstance, parent);
 
-	WNDCLASSW wc = { 0 };
-
-	wc.lpfnWndProc = ScrollPanel_Proc;
-	wc.hInstance = hInstance;
-	wc.lpszClassName = L"ScrollPanel_Class";
-	wc.hbrBackground = (HBRUSH)(COLOR_WINDOW + 1);
-
-	RegisterClassW(&wc);
-
-	MemberPanel_hwnd = CreateWindowExW(
-		0,
-		L"ScrollPanel_Class",
-		NULL,
-		WS_CHILD | WS_VISIBLE | WS_BORDER | WS_VSCROLL,
-		40,
-		250,
-		600,
-		350,
-		CreateGroupPage_hwnd,
-		NULL,
-		hInstance,
-		NULL
-	);
+	HWND ScrollPanel_hwnd = CreateScrollPanel(hInstance, CreateGroupPage_hwnd, 6020);
 
 	MemberContent_hwnd = CreateWindowExW(
 		0,
@@ -417,8 +427,8 @@ HWND CreateGroupPage(HINSTANCE hInstance, HWND parent) {			//그룹 생성 페�
 		0,
 		0,
 		600,
-		6020,
-		MemberPanel_hwnd,
+		6090,
+		ScrollPanel_hwnd,
 		NULL,
 		hInstance,
 		NULL
@@ -521,4 +531,10 @@ HWND EventRegisterPage(HINSTANCE hInstance, HWND parent) {				//이벤트 등록
 	);
 
 	return EventRegisterPage_hwnd;
+}
+
+HWND GroupManagePage(HINSTANCE hInstance, HWND parent) {			//그룹 관리 페이지
+	HWND GroupManagePage_hwnd = CreatePageWindow(hInstance, parent);
+
+
 }
