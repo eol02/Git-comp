@@ -357,10 +357,6 @@ void SignupMember(HWND Member[], char Signup[][NAME_LEN]) { // 멤버 등록 함
             NULL,
             NULL);
     }
-
-    // 수정(추가): 검증과 저장이 완료된 후 다음 페이지(이벤트 등록)로 화면 전환
-    ShowWindow(CreateGroupPage_hwnd, SW_HIDE);
-    ShowWindow(EventRegisterPage_hwnd, SW_SHOW);
 }
 
 HWND MainPage(HINSTANCE hInstance, HWND parent) { // 메인 페이지 함수
