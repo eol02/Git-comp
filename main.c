@@ -33,6 +33,7 @@ HWND GroupManagePage(HINSTANCE hInstance, HWND parent);
 HWND EventRegisterPage(HINSTANCE hInstance, HWND parent);
 void UpdateMemberCount(void);
 void LoadPayer(void);
+int SubmitEvent(void);
 
 int WINAPI wWinMain(
     HINSTANCE hInstance,
@@ -146,8 +147,17 @@ LRESULT CALLBACK Page_Proc( // 페이지 창 프로시저
                 ShowWindow(GroupManagePage_hwnd, SW_SHOW);
                 break;
 
+            case 3003:
+                if (SubmitEvent()) {
+                    DestroyWindow(EventRegisterPage_hwnd);
+                    EventRegisterPage_hwnd = NULL;
+                    ShowWindow(GroupManagePage_hwnd, SW_SHOW);
+                }
+                break;
+
             case 3004:
                 DestroyWindow(EventRegisterPage_hwnd);
+                EventRegisterPage_hwnd = NULL;
                 ShowWindow(GroupManagePage_hwnd, SW_SHOW);
                 break;
 
@@ -853,4 +863,76 @@ void LoadPayer(void) { // 대표 결제자 드롭다운으로 전체 멤버 목�
 
         SendMessageW(Payer_hwnd, CB_ADDSTRING, 0, (LPARAM)name);
     }
+}
+
+int SubmitEvent(void) { // 지출 등록 입력값 검증 및 create_event 호출
+    if (event_count >= MAX_EVENTS) {
+        MessageBoxW(main_hwnd, L"지출 내역을 더 이상 추가할 수 없습니다.", L"등록 오류",
+                    MB_OK | MB_ICONWARNING);
+        return 0;
+    }
+
+    HWND title_hwnd = GetDlgItem(EventRegisterPage_hwnd, 3001);
+    int title_len = GetWindowTextLengthW(title_hwnd);
+    if (title_len == 0) {
+        MessageBoxW(main_hwnd, L"제목을 입력해주세요.", L"입력 오류",
+                    MB_OK | MB_ICONWARNING);
+        return 0;
+    }
+    if (title_len >= TITLE_LEN) {
+        MessageBoxW(main_hwnd, L"제목이 너무 깁니다.", L"입력 오류",
+                    MB_OK | MB_ICONWARNING);
+        return 0;
+    }
+
+    wchar_t wtitle[TITLE_LEN];
+    char title[TITLE_LEN];
+    GetWindowTextW(title_hwnd, wtitle, TITLE_LEN);
+    int utf8_bytes = WideCharToMultiByte(CP_UTF8, 0, wtitle, -1, NULL, 0, NULL, NULL);
+    if (utf8_bytes == 0 || utf8_bytes > TITLE_LEN) {
+        MessageBoxW(main_hwnd, L"제목이 너무 깁니다.", L"입력 오류",
+                    MB_OK | MB_ICONWARNING);
+        return 0;
+    }
+    WideCharToMultiByte(CP_UTF8, 0, wtitle, -1, title, TITLE_LEN, NULL, NULL);
+
+    int payer = (int)SendMessageW(Payer_hwnd, CB_GETCURSEL, 0, 0);
+    if (payer == CB_ERR || payer < 0 || payer >= member_count) {
+        MessageBoxW(main_hwnd, L"대표 결제자를 선택해주세요.", L"입력 오류",
+                    MB_OK | MB_ICONWARNING);
+        return 0;
+    }
+
+    int members_idx[MAX_MEMBERS];
+    int costs[MAX_MEMBERS];
+    int checks = 0;
+
+    for (int i = 0; i < member_count; i++) {
+        if (SendMessageW(GetDlgItem(Contributor[i], 3006), BM_GETCHECK, 0, 0) == BST_CHECKED) {
+            BOOL translated = FALSE;
+            UINT cost_val = GetDlgItemInt(Contributor[i], 3007, &translated, FALSE);
+            if (!translated || cost_val > 2147483647U) {
+                MessageBoxW(main_hwnd, L"체크된 참여자의 개별 금액을 올바르게 입력해주세요.", L"입력 오류",
+                            MB_OK | MB_ICONWARNING);
+                return 0;
+            }
+            members_idx[checks] = i;
+            costs[checks] = (int)cost_val;
+            checks++;
+        }
+    }
+
+    if (checks == 0) {
+        MessageBoxW(main_hwnd, L"참여자를 1명 이상 선택해주세요.", L"입력 오류",
+                    MB_OK | MB_ICONWARNING);
+        return 0;
+    }
+
+    if (!create_event(title, payer, members_idx, checks, costs)) {
+        MessageBoxW(main_hwnd, L"지출 등록에 실패하였습니다.", L"등록 오류",
+                    MB_OK | MB_ICONWARNING);
+        return 0;
+    }
+
+    return 1;
 }
