@@ -447,6 +447,8 @@ void DeleteMemberList(HWND Member[]) { // 멤버 목록 삭제 함수
 
 void SignupMember(HWND Member[], char Signup[][NAME_LEN]) { // 멤버 등록 함수
     wchar_t tmp[NAME_LEN];
+    char utf8_name[NAME_LEN];
+    (void)Signup;
 
     if (Member_index == 0) {
         MessageBoxW(main_hwnd, L"멤버가 없습니다.", L"생성 오류",
@@ -480,6 +482,9 @@ void SignupMember(HWND Member[], char Signup[][NAME_LEN]) { // 멤버 등록 함
             }
         }
 
+    member_count = 0;
+    memset(members, 0, sizeof(members));
+
     for (int i = 0; i < Member_index; i++) {
         GetWindowTextW(GetDlgItem(Member[i], 2004), tmp, NAME_LEN);
 
@@ -488,10 +493,18 @@ void SignupMember(HWND Member[], char Signup[][NAME_LEN]) { // 멤버 등록 함
             0,
             tmp,
             -1,
-            Signup[i],
+            utf8_name,
             NAME_LEN,
             NULL,
             NULL);
+
+        if (!add_member(utf8_name)) {
+            member_count = 0;
+            memset(members, 0, sizeof(members));
+            MessageBoxW(main_hwnd, L"멤버 등록에 실패하였습니다.", L"등록 오류",
+                        MB_OK | MB_ICONWARNING);
+            return;
+        }
     }
 }
 
