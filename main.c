@@ -1,8 +1,8 @@
 #include "common.h"
 #include <Windows.h>
 
-HWND Member[MAX_MEMBERS] = { 0 };
-HWND Contributor[MAX_MEMBERS] = { 0 };
+HWND Member[MAX_MEMBERS] = {0};
+HWND Contributor[MAX_MEMBERS] = {0};
 int Member_index = 0;
 
 HWND main_hwnd = NULL;
@@ -47,9 +47,9 @@ int WINAPI wWinMain(
     wc.hInstance = hInstance;
     wc.lpszClassName = MAIN_CLASS;
 
-	RegisterClassW(&wc);		//창 클래스 등록
-	RegisterPageClass(hInstance);
-	RegisterScrollPanelClass(hInstance);
+    RegisterClassW(&wc); // 창 클래스 등록
+    RegisterPageClass(hInstance);
+    RegisterScrollPanelClass(hInstance);
     GroupManagePage_hwnd = GroupManagePage(hInstance, main_hwnd);
 
     main_hwnd = CreateWindowExW( // 메인 창 생성
@@ -182,12 +182,12 @@ LRESULT CALLBACK ScrollPanel_Proc( // 스크롤 패널 프로시저
     si.fMask = SIF_ALL;
     GetScrollInfo(hwnd, SB_VERT, &si);
 
-	switch(uMsg){
-		case WM_VSCROLL:
-			switch (LOWORD(wParam)) {
-				case SB_LINEUP:
-					si.nPos -= 10;
-					break;
+    switch (uMsg) {
+    case WM_VSCROLL:
+        switch (LOWORD(wParam)) {
+        case SB_LINEUP:
+            si.nPos -= 10;
+            break;
 
         case SB_LINEDOWN:
             si.nPos += 10;
@@ -201,31 +201,31 @@ LRESULT CALLBACK ScrollPanel_Proc( // 스크롤 패널 프로시저
             si.nPos += (int)si.nPage;
             break;
 
-				case SB_THUMBTRACK:
-					si.nPos = si.nTrackPos;
-					break;
-			}
-			
-			si.nPos = SetScrollInfo(hwnd, SB_VERT, &si, TRUE);
-			SetWindowPos(GetWindow(hwnd, GW_CHILD), NULL,
-				0, -si.nPos, 0, 0,
-				SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
-			return 0;
+        case SB_THUMBTRACK:
+            si.nPos = si.nTrackPos;
+            break;
+        }
 
-		case WM_MOUSEWHEEL:
-			si.nPos -= GET_WHEEL_DELTA_WPARAM(wParam);
-			si.nPos = SetScrollInfo(hwnd, SB_VERT, &si, TRUE);
-			SetWindowPos(GetWindow(hwnd, GW_CHILD), NULL,
-				0, -si.nPos, 0, 0,
-				SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
-			return 0;
-	}
+        si.nPos = SetScrollInfo(hwnd, SB_VERT, &si, TRUE);
+        SetWindowPos(GetWindow(hwnd, GW_CHILD), NULL,
+                     0, -si.nPos, 0, 0,
+                     SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+        return 0;
+
+    case WM_MOUSEWHEEL:
+        si.nPos -= GET_WHEEL_DELTA_WPARAM(wParam);
+        si.nPos = SetScrollInfo(hwnd, SB_VERT, &si, TRUE);
+        SetWindowPos(GetWindow(hwnd, GW_CHILD), NULL,
+                     0, -si.nPos, 0, 0,
+                     SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+        return 0;
+    }
 
     return DefWindowProcW(hwnd, uMsg, wParam, lParam);
 }
 
-void RegisterPageClass(HINSTANCE hInstance) {			//페이지 클래스 등록 함수
-	WNDCLASSW wc = { 0 };
+void RegisterPageClass(HINSTANCE hInstance) { // 페이지 클래스 등록 함수
+    WNDCLASSW wc = {0};
 
     wc.lpfnWndProc = Page_Proc;
     wc.hInstance = hInstance;
@@ -235,64 +235,62 @@ void RegisterPageClass(HINSTANCE hInstance) {			//페이지 클래스 등록 함
     RegisterClassW(&wc);
 }
 
-void RegisterScrollPanelClass(HINSTANCE hInstance) {		//스크롤 패널 클래스 등록 함수
-	WNDCLASSW wc = { 0 };
+void RegisterScrollPanelClass(HINSTANCE hInstance) { // 스크롤 패널 클래스 등록 함수
+    WNDCLASSW wc = {0};
 
-	wc.lpfnWndProc = ScrollPanel_Proc;
-	wc.hInstance = hInstance;
-	wc.lpszClassName = L"ScrollPanel_Class";
-	wc.hbrBackground = (HBRUSH)(COLOR_WINDOW + 1);
+    wc.lpfnWndProc = ScrollPanel_Proc;
+    wc.hInstance = hInstance;
+    wc.lpszClassName = L"ScrollPanel_Class";
+    wc.hbrBackground = (HBRUSH)(COLOR_WINDOW + 1);
 
-	RegisterClassW(&wc);
+    RegisterClassW(&wc);
 }
 
-HWND CreatePageWindow(HINSTANCE hInstance, HWND parent) {		//페이지 창 생성 함수
-	RECT rect;
-	GetClientRect(parent, &rect);
+HWND CreatePageWindow(HINSTANCE hInstance, HWND parent) { // 페이지 창 생성 함수
+    RECT rect;
+    GetClientRect(parent, &rect);
 
-	 return CreateWindowExW(
-		0,
-		L"Page_Class",
-		NULL,
-		WS_CHILD,
-		0,
-		0,
-		rect.right,
-		rect.bottom,
-		parent,
-		NULL,
-		hInstance,
-		NULL
-	);
+    return CreateWindowExW(
+        0,
+        L"Page_Class",
+        NULL,
+        WS_CHILD,
+        0,
+        0,
+        rect.right,
+        rect.bottom,
+        parent,
+        NULL,
+        hInstance,
+        NULL);
 }
 
-HWND CreateScrollPanel(HINSTANCE hInstance, HWND parent, int nMax, int y, int height) {		//스크롤 패널 생성 함수
-	SCROLLINFO si = { 0 };
+HWND CreateScrollPanel(HINSTANCE hInstance, HWND parent, int nMax, int y, int height) { // 스크롤 패널 생성 함수
+    SCROLLINFO si = {0};
 
-	HWND ScrollPanel_hwnd = CreateWindowExW(
-		0,
-		L"ScrollPanel_Class",
-		NULL,
-		WS_CHILD | WS_VISIBLE | WS_BORDER | WS_VSCROLL,
-		40,
-		y,
-		600,
-		height,
-		parent,
-		NULL,
-		hInstance,
-		NULL
-	);
+    HWND ScrollPanel_hwnd = CreateWindowExW(
+        0,
+        L"ScrollPanel_Class",
+        NULL,
+        WS_CHILD | WS_VISIBLE | WS_BORDER | WS_VSCROLL,
+        40,
+        y,
+        600,
+        height,
+        parent,
+        NULL,
+        hInstance,
+        NULL);
 
-	si.fMask = SIF_RANGE | SIF_PAGE | SIF_POS;
-	si.nMin = 0;
-	si.nMax = nMax;
-	si.nPage = 350;
-	si.nPos = 0;
+    si.fMask = SIF_RANGE | SIF_PAGE | SIF_POS;
+    si.nMin = 0;
+    si.nMax = nMax;
+    si.nPage = 350;
+    si.nPos = 0;
 
-	SetScrollInfo(ScrollPanel_hwnd, SB_VERT, &si, TRUE);
+    SetScrollInfo(ScrollPanel_hwnd, SB_VERT, &si, TRUE);
 
-	return ScrollPanel_hwnd;
+    return ScrollPanel_hwnd;
 }
 
 HWND AddMemberList(HINSTANCE hInstance, HWND parent) { // 멤버 목록 추가 함수
@@ -349,7 +347,7 @@ HWND AddMemberList(HINSTANCE hInstance, HWND parent) { // 멤버 목록 추가 �
     }
 }
 
-void LoadMemberList(HINSTANCE hInstance, HWND parent) {         //이벤트 페이지에 멤버 리스트 불러오기
+void LoadMemberList(HINSTANCE hInstance, HWND parent) { // 이벤트 페이지에 멤버 리스트 불러오기
     wchar_t name[NAME_LEN];
 
     for (int i = 0; i < Member_index; i++) {
@@ -493,22 +491,21 @@ HWND MainPage(HINSTANCE hInstance, HWND parent) { // 메인 페이지 함수
 HWND CreateGroupPage(HINSTANCE hInstance, HWND parent) { // 그룹 생성 페이지 함수
     HWND CreateGroupPage_hwnd = CreatePageWindow(hInstance, parent);
 
-	HWND ScrollPanel_hwnd = CreateScrollPanel(hInstance, CreateGroupPage_hwnd, 6020, 250, 350);
+    HWND ScrollPanel_hwnd = CreateScrollPanel(hInstance, CreateGroupPage_hwnd, 6020, 250, 350);
 
-	MemberContent_hwnd = CreateWindowExW(
-		0,
-		L"STATIC",
-		NULL,
-		WS_CHILD | WS_VISIBLE,
-		0,
-		0,
-		600,
-		6020,
-		ScrollPanel_hwnd,
-		NULL,
-		hInstance,
-		NULL
-	);
+    MemberContent_hwnd = CreateWindowExW(
+        0,
+        L"STATIC",
+        NULL,
+        WS_CHILD | WS_VISIBLE,
+        0,
+        0,
+        600,
+        6020,
+        ScrollPanel_hwnd,
+        NULL,
+        hInstance,
+        NULL);
 
     CreateWindowExW(
         0,
@@ -586,8 +583,7 @@ HWND EventRegisterPage(HINSTANCE hInstance, HWND parent) { // 이벤트 등록 �
         MemberListPanel_hwnd,
         NULL,
         hInstance,
-        NULL
-    );
+        NULL);
 
     CreateWindowExW(
         WS_EX_CLIENTEDGE,
@@ -729,16 +725,16 @@ HWND EventRegisterPage(HINSTANCE hInstance, HWND parent) { // 이벤트 등록 �
         hInstance,
         NULL);
 
-	return EventRegisterPage_hwnd;
+    return EventRegisterPage_hwnd;
 }
 
-HWND GroupManagePage(HINSTANCE hInstance, HWND parent) {			//그룹 관리 페이지
+HWND GroupManagePage(HINSTANCE hInstance, HWND parent) { // 그룹 관리 페이지
     wchar_t member_count[11];
     wchar_t total_spending[20];
 
     swprintf_s(member_count, 10, L"멤버 수: %d명", Member_index);
 
-	HWND GroupManagePage_hwnd = CreatePageWindow(hInstance, parent);
+    HWND GroupManagePage_hwnd = CreatePageWindow(hInstance, parent);
     HWND EventListPanel_hwnd = CreateScrollPanel(hInstance, GroupManagePage_hwnd, 6020, 350, 350);
 
     EventListContent_hwnd = CreateWindowExW(
@@ -753,8 +749,7 @@ HWND GroupManagePage(HINSTANCE hInstance, HWND parent) {			//그룹 관리 페�
         EventListPanel_hwnd,
         NULL,
         hInstance,
-        NULL
-    );
+        NULL);
 
     CreateWindowExW(
         0,
@@ -800,17 +795,17 @@ HWND GroupManagePage(HINSTANCE hInstance, HWND parent) {			//그룹 관리 페�
 
     SetWindowTextW(member_count_hwnd, member_count);
 
-	return GroupManagePage_hwnd;
+    return GroupManagePage_hwnd;
 }
 
-void UpdateMemberCount(void) {          //멤버 수 갱신 함수(중복 호출이 필요해서 분리)
+void UpdateMemberCount(void) { // 멤버 수 갱신 함수(중복 호출이 필요해서 분리)
     wchar_t member_count[11];
     swprintf_s(member_count, 10, L"멤버 수: %d명", Member_index);
 
     SetWindowTextW(member_count_hwnd, member_count);
 }
 
-void LoadPayer(void) {           //대표 결제자 드롭다운으로 전체 멤버 목록 불러오기
+void LoadPayer(void) { // 대표 결제자 드롭다운으로 전체 멤버 목록 불러오기
     wchar_t name[NAME_LEN];
 
     for (int i = 0; i < Member_index; i++) {
