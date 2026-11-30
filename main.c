@@ -395,6 +395,34 @@ void LoadMemberList(HINSTANCE hInstance, HWND parent) { // 이벤트 페이지�
             hInstance,
             NULL);
 
+        CreateWindowExW(
+            WS_EX_CLIENTEDGE,
+            L"EDIT",
+            NULL,
+            WS_VISIBLE | WS_CHILD | ES_AUTOHSCROLL | WS_BORDER | ES_NUMBER | ES_RIGHT,
+            340,
+            14,
+            160,
+            25,
+            Contributor_hwnd,
+            (HMENU)3007,
+            hInstance,
+            NULL);
+
+        CreateWindowExW(
+            0,
+            L"STATIC",
+            L"원",
+            WS_CHILD | WS_VISIBLE | SS_LEFT,
+            508,
+            17,
+            25,
+            20,
+            Contributor_hwnd,
+            NULL,
+            hInstance,
+            NULL);
+
         SetWindowTextW(name_hwnd, name);
         Contributor[i] = Contributor_hwnd;
     }
