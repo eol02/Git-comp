@@ -50,7 +50,6 @@ int WINAPI wWinMain(
     RegisterClassW(&wc); // 창 클래스 등록
     RegisterPageClass(hInstance);
     RegisterScrollPanelClass(hInstance);
-    GroupManagePage_hwnd = GroupManagePage(hInstance, main_hwnd);
 
     main_hwnd = CreateWindowExW( // 메인 창 생성
         0,
@@ -350,7 +349,7 @@ HWND AddMemberList(HINSTANCE hInstance, HWND parent) { // 멤버 목록 추가 �
 void LoadMemberList(HINSTANCE hInstance, HWND parent) { // 이벤트 페이지에 멤버 리스트 불러오기
     wchar_t name[NAME_LEN];
 
-    for (int i = 0; i < Member_index; i++) {
+    for (int i = 0; i < member_count; i++) {
         MultiByteToWideChar(CP_UTF8, 0, members[i], -1, name, NAME_LEN);
 
         HWND Contributor_hwnd = CreateWindowExW(
@@ -757,10 +756,10 @@ HWND EventRegisterPage(HINSTANCE hInstance, HWND parent) { // 이벤트 등록 �
 }
 
 HWND GroupManagePage(HINSTANCE hInstance, HWND parent) { // 그룹 관리 페이지
-    wchar_t member_count[11];
+    wchar_t member_count_text[32];
     wchar_t total_spending[20];
 
-    swprintf_s(member_count, 10, L"멤버 수: %d명", Member_index);
+    swprintf_s(member_count_text, 32, L"멤버 수: %d명", member_count);
 
     HWND GroupManagePage_hwnd = CreatePageWindow(hInstance, parent);
     HWND EventListPanel_hwnd = CreateScrollPanel(hInstance, GroupManagePage_hwnd, 6020, 350, 350);
@@ -821,22 +820,22 @@ HWND GroupManagePage(HINSTANCE hInstance, HWND parent) { // 그룹 관리 페이
         hInstance,
         NULL);
 
-    SetWindowTextW(member_count_hwnd, member_count);
+    SetWindowTextW(member_count_hwnd, member_count_text);
 
     return GroupManagePage_hwnd;
 }
 
 void UpdateMemberCount(void) { // 멤버 수 갱신 함수(중복 호출이 필요해서 분리)
-    wchar_t member_count[11];
-    swprintf_s(member_count, 10, L"멤버 수: %d명", Member_index);
+    wchar_t member_count_text[32];
+    swprintf_s(member_count_text, 32, L"멤버 수: %d명", member_count);
 
-    SetWindowTextW(member_count_hwnd, member_count);
+    SetWindowTextW(member_count_hwnd, member_count_text);
 }
 
 void LoadPayer(void) { // 대표 결제자 드롭다운으로 전체 멤버 목록 불러오기
     wchar_t name[NAME_LEN];
 
-    for (int i = 0; i < Member_index; i++) {
+    for (int i = 0; i < member_count; i++) {
         MultiByteToWideChar(CP_UTF8, 0, members[i], -1, name, NAME_LEN);
 
         SendMessageW(Payer_hwnd, CB_ADDSTRING, 0, (LPARAM)name);
