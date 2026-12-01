@@ -34,6 +34,7 @@ HWND EventRegisterPage(HINSTANCE hInstance, HWND parent);
 void UpdateMemberCount(void);
 void LoadPayer(void);
 int SubmitEvent(void);
+void UpdateCostInputState(void);
 
 int WINAPI wWinMain(
     HINSTANCE hInstance,
@@ -163,10 +164,15 @@ LRESULT CALLBACK Page_Proc( // 페이지 창 프로시저
                 ShowWindow(GroupManagePage_hwnd, SW_SHOW);
                 break;
 
+            case 3005:
+                UpdateCostInputState();
+                break;
+
             case 4002:
                 EventRegisterPage_hwnd = EventRegisterPage(GetModuleHandleW(NULL), main_hwnd);
                 LoadPayer();
                 LoadMemberList(GetModuleHandleW(NULL), MemberListContent_hwnd);
+                UpdateCostInputState();
                 ShowWindow(GroupManagePage_hwnd, SW_HIDE);
                 ShowWindow(EventRegisterPage_hwnd, SW_SHOW);
                 break;
@@ -430,7 +436,7 @@ void LoadMemberList(HINSTANCE hInstance, HWND parent) { // 이벤트 페이지�
             25,
             20,
             Contributor_hwnd,
-            NULL,
+            (HMENU)3008,
             hInstance,
             NULL);
 
@@ -745,7 +751,7 @@ HWND EventRegisterPage(HINSTANCE hInstance, HWND parent) { // 이벤트 등록 �
         70,
         20,
         EventRegisterPage_hwnd,
-        NULL,
+        (HMENU)3009,
         hInstance,
         NULL);
 
@@ -968,4 +974,18 @@ int SubmitEvent(void) { // 지출 등록 입력값 검증 및 create_event 호�
     }
 
     return 1;
+}
+
+void UpdateCostInputState(void) { // 자동 분배 체크 여부에 따라 전체 금액(3002, 3009) / 개별 금액(3007, 3008) 표시 전환
+    BOOL is_auto = (SendMessageW(GetDlgItem(EventRegisterPage_hwnd, 3005), BM_GETCHECK, 0, 0) == BST_CHECKED);
+    int total_cmd = is_auto ? SW_SHOW : SW_HIDE;
+    int each_cmd = is_auto ? SW_HIDE : SW_SHOW;
+
+    ShowWindow(GetDlgItem(EventRegisterPage_hwnd, 3002), total_cmd);
+    ShowWindow(GetDlgItem(EventRegisterPage_hwnd, 3009), total_cmd);
+
+    for (int i = 0; i < member_count; i++) {
+        ShowWindow(GetDlgItem(Contributor[i], 3007), each_cmd);
+        ShowWindow(GetDlgItem(Contributor[i], 3008), each_cmd);
+    }
 }
