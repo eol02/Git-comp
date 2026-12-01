@@ -166,6 +166,11 @@ LRESULT CALLBACK Page_Proc( // 페이지 창 프로시저
                 ShowWindow(GroupManagePage_hwnd, SW_SHOW);
                 break;
 
+            case 2007:
+                ShowWindow(CreateGroupPage_hwnd, SW_HIDE);
+                ShowWindow(MainPage_hwnd, SW_SHOW);
+                break;
+
             case 3003:
                 if (SubmitEvent()) {
                     DestroyWindow(EventRegisterPage_hwnd);
@@ -200,11 +205,18 @@ LRESULT CALLBACK Page_Proc( // 페이지 창 프로시저
 
             case 4004:
                 saveData(filename);
+                break;
+
+            case 4005:
+                ShowWindow(GroupManagePage_hwnd, SW_HIDE);
+                ShowWindow(MainPage_hwnd, SW_SHOW);
+                break;
 
             case 5001:
                 DestroyWindow(SettlementPage_hwnd);
                 SettlementPage_hwnd = NULL;
                 ShowWindow(GroupManagePage_hwnd, SW_SHOW);
+                break;
             }
         }
         break; // 수정(추가)
@@ -912,6 +924,20 @@ HWND CreateGroupPage(HINSTANCE hInstance, HWND parent) { // 그룹 생성 페이
 
     CreateWindowExW(
         0,
+        L"BUTTON",
+        L"뒤로가기",
+        WS_VISIBLE | WS_CHILD | BS_PUSHBUTTON,
+        50,
+        30,
+        100,
+        35,
+        CreateGroupPage_hwnd,
+        (HMENU)2007,
+        hInstance,
+        NULL);
+
+    CreateWindowExW(
+        0,
         L"STATIC",
         L"제목",
         WS_CHILD | WS_VISIBLE | SS_LEFT,
@@ -1179,6 +1205,20 @@ HWND GroupManagePage(HINSTANCE hInstance, HWND parent) { // 그룹 관리 페이
         35,
         GroupManagePage_hwnd,
         (HMENU)4004,
+        hInstance,
+        NULL);
+
+    CreateWindowExW(
+        0,
+        L"BUTTON",
+        L"뒤로가기",
+        WS_VISIBLE | WS_CHILD | BS_PUSHBUTTON,
+        50,
+        30,
+        100,
+        35,
+        GroupManagePage_hwnd,
+        (HMENU)4005,
         hInstance,
         NULL);
 
