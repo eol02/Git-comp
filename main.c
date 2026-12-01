@@ -1,19 +1,22 @@
 #include "common.h"
 #include <Windows.h>
+#include <string.h>
 
 HWND Member[MAX_MEMBERS] = {0};
 HWND Contributor[MAX_MEMBERS] = {0};
 HWND EventList[MAX_EVENTS] = { 0 };
 HWND TransferList[MAX_MEMBERS] = { 0 };
+HWND FileList[100] = { 0 };
 int Member_index = 0;
 int transfer_count = 0;
-char filename[TITLE_LEN];
+char filename[TITLE_LEN + 4];
 
 HWND main_hwnd = NULL;
 HWND MainPage_hwnd = NULL;
 HWND GroupManagePage_hwnd = NULL;
 HWND CreateGroupPage_hwnd = NULL;
 HWND EventRegisterPage_hwnd = NULL;
+HWND FileListContent_hwnd = NULL;
 HWND MemberContent_hwnd = NULL;
 HWND MemberListContent_hwnd = NULL;
 HWND EventListContent_hwnd = NULL;
@@ -33,6 +36,7 @@ HWND CreateScrollPanel(HINSTANCE hInstance, HWND parent, int nMax, int y, int he
 void LoadMemberList(HINSTANCE hInstance, HWND parent);
 void LoadEventList(HINSTANCE hInstance, HWND parent);
 void LoadTransferList(HINSTANCE hInstance, HWND parent);
+void LoadFileList(HINSTANCE hInstance, HWND parent);
 HWND AddMemberList(HINSTANCE hInstance, HWND parent);
 void DeleteMemberList(HWND Member[]);
 void SignupMember(HWND Member[], char Signup[][NAME_LEN]);
@@ -527,6 +531,90 @@ void LoadEventList(HINSTANCE hInstance, HWND parent) { //그룹 관리 페이지
     }
 }
 
+void LoadFileList(HINSTANCE hInstance, HWND parent) { //파일 목록 출력
+    int count = 0;
+
+    WIN32_FIND_DATAW fd = { 0 };
+
+    HANDLE hFind = FindFirstFileW(L"*.txt", &fd);
+
+    if (hFind != INVALID_HANDLE_VALUE) {
+        HWND FileList_hwnd = CreateWindowExW(
+            0,
+            L"STATIC",
+            NULL,
+            WS_CHILD | WS_BORDER | WS_VISIBLE,
+            15,
+            10,
+            550,
+            55,
+            parent,
+            NULL,
+            hInstance,
+            NULL
+        );
+
+        HWND FileName_hwnd = CreateWindowExW(
+            0,
+            L"STATIC",
+            NULL,
+            WS_CHILD | WS_VISIBLE | SS_LEFT | SS_CENTERIMAGE,
+            20,
+            0,
+            330,
+            53,
+            FileList_hwnd,
+            NULL,
+            hInstance,
+            NULL
+        );
+
+        SetWindowTextW(FileName_hwnd, fd.cFileName);
+
+        FileList[count] = FileList_hwnd;
+        count++;
+
+        while (FindNextFileW(hFind, &fd) && count < 100) {
+            HWND FileList_hwnd = CreateWindowExW(
+                0,
+                L"STATIC",
+                NULL,
+                WS_CHILD | WS_BORDER | WS_VISIBLE,
+                15,
+                10 + count * (55 + 10),
+                550,
+                55,
+                parent,
+                NULL,
+                hInstance,
+                NULL
+            );
+
+            HWND FileName_hwnd = CreateWindowExW(
+                0,
+                L"STATIC",
+                NULL,
+                WS_CHILD | WS_VISIBLE | SS_LEFT | SS_CENTERIMAGE,
+                20,
+                0,
+                330,
+                53,
+                FileList_hwnd,
+                NULL,
+                hInstance,
+                NULL
+            );
+
+            SetWindowTextW(FileName_hwnd, fd.cFileName);
+
+            FileList[count] = FileList_hwnd;
+            count++;
+        }
+
+        FindClose(hFind);
+    }
+}
+
 void LoadTransferList(HINSTANCE hInstance, HWND parent) { //정산 목록 출력
     wchar_t fromname[NAME_LEN];
     wchar_t toname[NAME_LEN];
@@ -694,8 +782,25 @@ void SignupMember(HWND Member[], char Signup[][NAME_LEN]) { // 멤버 등록 함
     }
 }
 
-HWND MainPage(HINSTANCE hInstance, HWND parent) { // 메인 페이지 함수
+HWND MainPage(HINSTANCE hInstance, HWND parent) { // 메인 페이지
     HWND MainPage_hwnd = CreatePageWindow(hInstance, parent);
+    HWND FileListPanel_hwnd = CreateScrollPanel(hInstance, MainPage_hwnd, 6020, 350, 350);
+
+    FileListContent_hwnd = CreateWindowExW(
+        0,
+        L"STATIC",
+        NULL,
+        WS_CHILD | WS_VISIBLE,
+        0,
+        0,
+        600,
+        6020,
+        FileListPanel_hwnd,
+        NULL,
+        hInstance,
+        NULL);
+
+    LoadFileList(hInstance, FileListContent_hwnd);
 
     CreateWindowExW(
         0,
@@ -703,11 +808,25 @@ HWND MainPage(HINSTANCE hInstance, HWND parent) { // 메인 페이지 함수
         L"새 모임 생성",
         WS_VISIBLE | WS_CHILD | BS_PUSHBUTTON,
         50,
-        170,
+        200,
         200,
         40,
         MainPage_hwnd,
         (HMENU)1001,
+        hInstance,
+        NULL);
+
+    CreateWindowExW(
+        0,
+        L"STATIC",
+        L"기존 모임 관리",
+        WS_CHILD | WS_VISIBLE | SS_LEFT,
+        45,
+        320,
+        130,
+        20,
+        MainPage_hwnd,
+        NULL,
         hInstance,
         NULL);
 
@@ -1219,7 +1338,8 @@ void TitleSave(void) {
     }
     
     else {
-        GetWindowTextW(InputTitle_hwnd, title, TITLE_LEN);
+        GetWindowTextW(InputTitle_hwnd, title, TITLE_LEN + 4);
         WideCharToMultiByte(CP_UTF8, 0, title, -1, filename, sizeof(filename), NULL, NULL);
+        strcat_s(filename, sizeof(filename), ".txt");
     }
 }
