@@ -50,6 +50,7 @@ void UpdateMemberCount(void);
 void LoadPayer(void);
 int SubmitEvent(void);
 void TitleSave(void);
+void UpdateCostInputState(void);
 
 int WINAPI wWinMain(
     HINSTANCE hInstance,
@@ -57,6 +58,8 @@ int WINAPI wWinMain(
     PWSTR pCmdLine,
     int nCmdShow) {
     const wchar_t MAIN_CLASS[] = L"Main_Class";
+
+    srand((unsigned int)time(NULL)); // 난수 초기화
 
     WNDCLASSW wc = {0}; // 메인 창 클래스
 
@@ -186,10 +189,15 @@ LRESULT CALLBACK Page_Proc( // 페이지 창 프로시저
                 ShowWindow(GroupManagePage_hwnd, SW_SHOW);
                 break;
 
+            case 3005:
+                UpdateCostInputState();
+                break;
+
             case 4002:
                 EventRegisterPage_hwnd = EventRegisterPage(GetModuleHandleW(NULL), main_hwnd);
                 LoadPayer();
                 LoadMemberList(GetModuleHandleW(NULL), MemberListContent_hwnd);
+                UpdateCostInputState();
                 ShowWindow(GroupManagePage_hwnd, SW_HIDE);
                 ShowWindow(EventRegisterPage_hwnd, SW_SHOW);
                 break;
@@ -513,7 +521,7 @@ void LoadMemberList(HINSTANCE hInstance, HWND parent) { // 이벤트 페이지�
             25,
             20,
             Contributor_hwnd,
-            NULL,
+            (HMENU)3008,
             hInstance,
             NULL);
 
@@ -736,7 +744,6 @@ void DeleteMemberList(HWND Member[]) { // 멤버 목록 삭제 함수
 void SignupMember(HWND Member[], char Signup[][NAME_LEN]) { // 멤버 등록 함수
     wchar_t tmp[NAME_LEN];
     char utf8_name[NAME_LEN];
-    (void)Signup;
 
     if (Member_index == 0) {
         MessageBoxW(main_hwnd, L"멤버가 없습니다.", L"생성 오류",
@@ -1094,7 +1101,7 @@ HWND EventRegisterPage(HINSTANCE hInstance, HWND parent) { // 이벤트 등록 �
         70,
         20,
         EventRegisterPage_hwnd,
-        NULL,
+        (HMENU)3009,
         hInstance,
         NULL);
 
@@ -1332,28 +1339,59 @@ int SubmitEvent(void) { // 지출 등록 입력값 검증 및 create_event 호�
     }
 
     int members_idx[MAX_MEMBERS];
-    int costs[MAX_MEMBERS];
+    int costs[MAX_MEMBERS] = {0};
     int checks = 0;
 
-    for (int i = 0; i < member_count; i++) {
-        if (SendMessageW(GetDlgItem(Contributor[i], 3006), BM_GETCHECK, 0, 0) == BST_CHECKED) {
-            BOOL translated = FALSE;
-            UINT cost_val = GetDlgItemInt(Contributor[i], 3007, &translated, FALSE);
-            if (!translated || cost_val > 2147483647U) {
-                MessageBoxW(main_hwnd, L"체크된 참여자의 개별 금액을 올바르게 입력해주세요.", L"입력 오류",
-                            MB_OK | MB_ICONWARNING);
-                return 0;
-            }
-            members_idx[checks] = i;
-            costs[checks] = (int)cost_val;
-            checks++;
-        }
-    }
+    int is_auto = (SendMessageW(GetDlgItem(EventRegisterPage_hwnd, 3005), BM_GETCHECK, 0, 0) == BST_CHECKED);
 
-    if (checks == 0) {
-        MessageBoxW(main_hwnd, L"참여자를 1명 이상 선택해주세요.", L"입력 오류",
-                    MB_OK | MB_ICONWARNING);
-        return 0;
+    if (is_auto) {
+        BOOL total_ok = FALSE;
+        int total = (int)GetDlgItemInt(EventRegisterPage_hwnd, 3002, &total_ok, FALSE);
+        if (!total_ok || total <= 0) {
+            MessageBoxW(main_hwnd, L"지출 금액을 올바르게 입력해주세요.", L"입력 오류",
+                        MB_OK | MB_ICONWARNING);
+            return 0;
+        }
+
+        for (int i = 0; i < member_count; i++) {
+            if (SendMessageW(GetDlgItem(Contributor[i], 3006), BM_GETCHECK, 0, 0) == BST_CHECKED) {
+                members_idx[checks] = i;
+                checks++;
+            }
+        }
+
+        if (checks == 0) {
+            MessageBoxW(main_hwnd, L"참여자를 1명 이상 선택해주세요.", L"입력 오류",
+                        MB_OK | MB_ICONWARNING);
+            return 0;
+        }
+
+        if (equalSplit(total, checks, costs, 1) != 0) {
+            MessageBoxW(main_hwnd, L"금액 자동 분배에 실패하였습니다.", L"분배 오류",
+                        MB_OK | MB_ICONWARNING);
+            return 0;
+        }
+    } else {
+        for (int i = 0; i < member_count; i++) {
+            if (SendMessageW(GetDlgItem(Contributor[i], 3006), BM_GETCHECK, 0, 0) == BST_CHECKED) {
+                BOOL cost_ok = FALSE;
+                int cost = (int)GetDlgItemInt(Contributor[i], 3007, &cost_ok, FALSE);
+                if (!cost_ok || cost < 0) {
+                    MessageBoxW(main_hwnd, L"체크된 참여자의 개별 금액을 올바르게 입력해주세요.", L"입력 오류",
+                                MB_OK | MB_ICONWARNING);
+                    return 0;
+                }
+                members_idx[checks] = i;
+                costs[checks] = cost;
+                checks++;
+            }
+        }
+
+        if (checks == 0) {
+            MessageBoxW(main_hwnd, L"참여자를 1명 이상 선택해주세요.", L"입력 오류",
+                        MB_OK | MB_ICONWARNING);
+            return 0;
+        }
     }
 
     if (!create_event(title, payer, members_idx, checks, costs)) {
@@ -1363,6 +1401,28 @@ int SubmitEvent(void) { // 지출 등록 입력값 검증 및 create_event 호�
     }
 
     return 1;
+}
+
+void UpdateCostInputState(void) { // 자동 분배 체크 여부에 따라 전체 금액(3002, 3009) / 개별 금액(3007, 3008) 표시 전환
+    int is_auto = (SendMessageW(GetDlgItem(EventRegisterPage_hwnd, 3005), BM_GETCHECK, 0, 0) == BST_CHECKED);
+
+    if (is_auto) {
+        ShowWindow(GetDlgItem(EventRegisterPage_hwnd, 3002), SW_SHOW);
+        ShowWindow(GetDlgItem(EventRegisterPage_hwnd, 3009), SW_SHOW);
+
+        for (int i = 0; i < member_count; i++) {
+            ShowWindow(GetDlgItem(Contributor[i], 3007), SW_HIDE);
+            ShowWindow(GetDlgItem(Contributor[i], 3008), SW_HIDE);
+        }
+    } else {
+        ShowWindow(GetDlgItem(EventRegisterPage_hwnd, 3002), SW_HIDE);
+        ShowWindow(GetDlgItem(EventRegisterPage_hwnd, 3009), SW_HIDE);
+
+        for (int i = 0; i < member_count; i++) {
+            ShowWindow(GetDlgItem(Contributor[i], 3007), SW_SHOW);
+            ShowWindow(GetDlgItem(Contributor[i], 3008), SW_SHOW);
+        }
+    }
 }
 
 void TitleSave(void) {
@@ -1378,10 +1438,9 @@ void TitleSave(void) {
         MessageBoxW(main_hwnd, L"입력 범위를 초과하였습니다.", L"입력 오류",
             MB_OK | MB_ICONWARNING);
     }
-    
+
     else {
         GetWindowTextW(InputTitle_hwnd, title, TITLE_LEN + 4);
         WideCharToMultiByte(CP_UTF8, 0, title, -1, filename, sizeof(filename), NULL, NULL);
         strcat_s(filename, sizeof(filename), ".txt");
     }
-}
