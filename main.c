@@ -906,28 +906,59 @@ int SubmitEvent(void) { // 지출 등록 입력값 검증 및 create_event 호�
     }
 
     int members_idx[MAX_MEMBERS];
-    int costs[MAX_MEMBERS];
+    int costs[MAX_MEMBERS] = {0};
     int checks = 0;
 
-    for (int i = 0; i < member_count; i++) {
-        if (SendMessageW(GetDlgItem(Contributor[i], 3006), BM_GETCHECK, 0, 0) == BST_CHECKED) {
-            BOOL translated = FALSE;
-            UINT cost_val = GetDlgItemInt(Contributor[i], 3007, &translated, FALSE);
-            if (!translated || cost_val > 2147483647U) {
-                MessageBoxW(main_hwnd, L"체크된 참여자의 개별 금액을 올바르게 입력해주세요.", L"입력 오류",
-                            MB_OK | MB_ICONWARNING);
-                return 0;
-            }
-            members_idx[checks] = i;
-            costs[checks] = (int)cost_val;
-            checks++;
-        }
-    }
+    BOOL is_auto = (SendMessageW(GetDlgItem(EventRegisterPage_hwnd, 3005), BM_GETCHECK, 0, 0) == BST_CHECKED);
 
-    if (checks == 0) {
-        MessageBoxW(main_hwnd, L"참여자를 1명 이상 선택해주세요.", L"입력 오류",
-                    MB_OK | MB_ICONWARNING);
-        return 0;
+    if (is_auto) {
+        BOOL total_ok = FALSE;
+        UINT total_val = GetDlgItemInt(EventRegisterPage_hwnd, 3002, &total_ok, FALSE);
+        if (!total_ok || total_val == 0 || total_val > 2147483647U) {
+            MessageBoxW(main_hwnd, L"지출 금액을 올바르게 입력해주세요.", L"입력 오류",
+                        MB_OK | MB_ICONWARNING);
+            return 0;
+        }
+
+        for (int i = 0; i < member_count; i++) {
+            if (SendMessageW(GetDlgItem(Contributor[i], 3006), BM_GETCHECK, 0, 0) == BST_CHECKED) {
+                members_idx[checks] = i;
+                checks++;
+            }
+        }
+
+        if (checks == 0) {
+            MessageBoxW(main_hwnd, L"참여자를 1명 이상 선택해주세요.", L"입력 오류",
+                        MB_OK | MB_ICONWARNING);
+            return 0;
+        }
+
+        if (equalSplit((int)total_val, checks, costs, 1) != 0) {
+            MessageBoxW(main_hwnd, L"금액 자동 분배에 실패하였습니다.", L"분배 오류",
+                        MB_OK | MB_ICONWARNING);
+            return 0;
+        }
+    } else {
+        for (int i = 0; i < member_count; i++) {
+            if (SendMessageW(GetDlgItem(Contributor[i], 3006), BM_GETCHECK, 0, 0) == BST_CHECKED) {
+                BOOL translated = FALSE;
+                UINT cost_val = GetDlgItemInt(Contributor[i], 3007, &translated, FALSE);
+                if (!translated || cost_val > 2147483647U) {
+                    MessageBoxW(main_hwnd, L"체크된 참여자의 개별 금액을 올바르게 입력해주세요.", L"입력 오류",
+                                MB_OK | MB_ICONWARNING);
+                    return 0;
+                }
+                members_idx[checks] = i;
+                costs[checks] = (int)cost_val;
+                checks++;
+            }
+        }
+
+        if (checks == 0) {
+            MessageBoxW(main_hwnd, L"참여자를 1명 이상 선택해주세요.", L"입력 오류",
+                        MB_OK | MB_ICONWARNING);
+            return 0;
+        }
     }
 
     if (!create_event(title, payer, members_idx, checks, costs)) {
