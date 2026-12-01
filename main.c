@@ -7,6 +7,7 @@ HWND EventList[MAX_EVENTS] = { 0 };
 HWND TransferList[MAX_MEMBERS] = { 0 };
 int Member_index = 0;
 int transfer_count = 0;
+char filename[TITLE_LEN];
 
 HWND main_hwnd = NULL;
 HWND MainPage_hwnd = NULL;
@@ -20,6 +21,7 @@ HWND member_count_hwnd = NULL;
 HWND Payer_hwnd = NULL;
 HWND TransferContent_hwnd = NULL;
 HWND SettlementPage_hwnd = NULL;
+HWND InputTitle_hwnd = NULL;
 
 LRESULT CALLBACK Default_Proc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
 LRESULT CALLBACK Page_Proc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
@@ -42,6 +44,7 @@ HWND SettlementPage(HINSTANCE hInstance, HWND parent);
 void UpdateMemberCount(void);
 void LoadPayer(void);
 int SubmitEvent(void);
+void TitleSave(void);
 
 int WINAPI wWinMain(
     HINSTANCE hInstance,
@@ -149,6 +152,7 @@ LRESULT CALLBACK Page_Proc( // 페이지 창 프로시저
                 break;
 
             case 2005:
+                TitleSave();
                 SignupMember(Member, members);
                 UpdateMemberCount();
                 ShowWindow(CreateGroupPage_hwnd, SW_HIDE);
@@ -187,6 +191,9 @@ LRESULT CALLBACK Page_Proc( // 페이지 창 프로시저
                 ShowWindow(GroupManagePage_hwnd, SW_HIDE);
                 ShowWindow(SettlementPage_hwnd, SW_SHOW);
                 break;
+
+            case 4004:
+                saveData(filename);
 
             case 5001:
                 DestroyWindow(SettlementPage_hwnd);
@@ -768,6 +775,34 @@ HWND CreateGroupPage(HINSTANCE hInstance, HWND parent) { // 그룹 생성 페이
         hInstance,
         NULL);
 
+    InputTitle_hwnd = CreateWindowExW(
+        WS_EX_CLIENTEDGE,
+        L"EDIT",
+        NULL,
+        WS_VISIBLE | WS_CHILD | ES_AUTOHSCROLL | WS_BORDER,
+        45,
+        140,
+        500,
+        30,
+        CreateGroupPage_hwnd,
+        (HMENU)2006,
+        hInstance,
+        NULL);
+
+    CreateWindowExW(
+        0,
+        L"STATIC",
+        L"제목",
+        WS_CHILD | WS_VISIBLE | SS_LEFT,
+        45,
+        115,
+        70,
+        20,
+        CreateGroupPage_hwnd,
+        NULL,
+        hInstance,
+        NULL);
+
     CreateWindowExW(
         0,
         L"STATIC",
@@ -954,7 +989,7 @@ HWND GroupManagePage(HINSTANCE hInstance, HWND parent) { // 그룹 관리 페이
     swprintf_s(member_count_text, 32, L"멤버 수: %d명", member_count);
 
     HWND GroupManagePage_hwnd = CreatePageWindow(hInstance, parent);
-    HWND EventListPanel_hwnd = CreateScrollPanel(hInstance, GroupManagePage_hwnd, 6020, 350, 350);
+    HWND EventListPanel_hwnd = CreateScrollPanel(hInstance, GroupManagePage_hwnd, 6020, 300, 350);
 
     EventListContent_hwnd = CreateWindowExW(
         0,
@@ -976,7 +1011,7 @@ HWND GroupManagePage(HINSTANCE hInstance, HWND parent) { // 그룹 관리 페이
         L"멤버 관리",
         WS_VISIBLE | WS_CHILD | BS_PUSHBUTTON,
         500,
-        245,
+        195,
         120,
         35,
         GroupManagePage_hwnd,
@@ -990,7 +1025,7 @@ HWND GroupManagePage(HINSTANCE hInstance, HWND parent) { // 그룹 관리 페이
         L"새 지출 등록",
         WS_VISIBLE | WS_CHILD | BS_PUSHBUTTON,
         500,
-        290,
+        240,
         120,
         35,
         GroupManagePage_hwnd,
@@ -1004,11 +1039,25 @@ HWND GroupManagePage(HINSTANCE hInstance, HWND parent) { // 그룹 관리 페이
         L"정산",
         WS_VISIBLE | WS_CHILD | BS_PUSHBUTTON,
         500,
-        200,
+        150,
         120,
         35,
         GroupManagePage_hwnd,
         (HMENU)4003,
+        hInstance,
+        NULL);
+
+    CreateWindowExW(
+        0,
+        L"BUTTON",
+        L"저장",
+        WS_VISIBLE | WS_CHILD | BS_PUSHBUTTON,
+        530,
+        690,
+        100,
+        35,
+        GroupManagePage_hwnd,
+        (HMENU)4004,
         hInstance,
         NULL);
 
@@ -1018,7 +1067,7 @@ HWND GroupManagePage(HINSTANCE hInstance, HWND parent) { // 그룹 관리 페이
         NULL,
         WS_CHILD | WS_VISIBLE | SS_LEFT,
         50,
-        250,
+        200,
         90,
         20,
         GroupManagePage_hwnd,
@@ -1058,7 +1107,7 @@ HWND SettlementPage(HINSTANCE hInstance, HWND parent) { //정산 페이지
         30,
         100,
         35,
-        EventRegisterPage_hwnd,
+        SettlementPage_hwnd,
         (HMENU)5001,
         hInstance,
         NULL);
@@ -1153,4 +1202,24 @@ int SubmitEvent(void) { // 지출 등록 입력값 검증 및 create_event 호�
     }
 
     return 1;
+}
+
+void TitleSave(void) {
+    wchar_t title[TITLE_LEN];
+    int titlelen = GetWindowTextLengthW(InputTitle_hwnd);
+
+    if (titlelen == 0) {
+        MessageBoxW(main_hwnd, L"제목을 입력해주세요.", L"입력 오류",
+            MB_OK | MB_ICONWARNING);
+    }
+
+    else if (titlelen >= TITLE_LEN) {
+        MessageBoxW(main_hwnd, L"입력 범위를 초과하였습니다.", L"입력 오류",
+            MB_OK | MB_ICONWARNING);
+    }
+    
+    else {
+        GetWindowTextW(InputTitle_hwnd, title, TITLE_LEN);
+        WideCharToMultiByte(CP_UTF8, 0, title, -1, filename, sizeof(filename), NULL, NULL);
+    }
 }
