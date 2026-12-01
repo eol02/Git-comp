@@ -42,6 +42,8 @@ int WINAPI wWinMain(
     int nCmdShow) {
     const wchar_t MAIN_CLASS[] = L"Main_Class";
 
+    srand((unsigned int)time(NULL)); // 난수 초기화
+
     WNDCLASSW wc = {0}; // 메인 창 클래스
 
     wc.lpfnWndProc = Default_Proc;
