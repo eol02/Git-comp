@@ -432,3 +432,4 @@ FodyWeavers.xsd
 /Git-comp.sln
 /Git-comp.vcxproj
 /Git-comp.vcxproj.filters
+*.txt
