@@ -466,7 +466,6 @@ void DeleteMemberList(HWND Member[]) { // 멤버 목록 삭제 함수
 void SignupMember(HWND Member[], char Signup[][NAME_LEN]) { // 멤버 등록 함수
     wchar_t tmp[NAME_LEN];
     char utf8_name[NAME_LEN];
-    (void)Signup;
 
     if (Member_index == 0) {
         MessageBoxW(main_hwnd, L"멤버가 없습니다.", L"생성 오류",
@@ -915,12 +914,12 @@ int SubmitEvent(void) { // 지출 등록 입력값 검증 및 create_event 호�
     int costs[MAX_MEMBERS] = {0};
     int checks = 0;
 
-    BOOL is_auto = (SendMessageW(GetDlgItem(EventRegisterPage_hwnd, 3005), BM_GETCHECK, 0, 0) == BST_CHECKED);
+    int is_auto = (SendMessageW(GetDlgItem(EventRegisterPage_hwnd, 3005), BM_GETCHECK, 0, 0) == BST_CHECKED);
 
     if (is_auto) {
         BOOL total_ok = FALSE;
-        UINT total_val = GetDlgItemInt(EventRegisterPage_hwnd, 3002, &total_ok, FALSE);
-        if (!total_ok || total_val == 0 || total_val > 2147483647U) {
+        int total = (int)GetDlgItemInt(EventRegisterPage_hwnd, 3002, &total_ok, FALSE);
+        if (!total_ok || total <= 0) {
             MessageBoxW(main_hwnd, L"지출 금액을 올바르게 입력해주세요.", L"입력 오류",
                         MB_OK | MB_ICONWARNING);
             return 0;
@@ -939,7 +938,7 @@ int SubmitEvent(void) { // 지출 등록 입력값 검증 및 create_event 호�
             return 0;
         }
 
-        if (equalSplit((int)total_val, checks, costs, 1) != 0) {
+        if (equalSplit(total, checks, costs, 1) != 0) {
             MessageBoxW(main_hwnd, L"금액 자동 분배에 실패하였습니다.", L"분배 오류",
                         MB_OK | MB_ICONWARNING);
             return 0;
@@ -947,15 +946,15 @@ int SubmitEvent(void) { // 지출 등록 입력값 검증 및 create_event 호�
     } else {
         for (int i = 0; i < member_count; i++) {
             if (SendMessageW(GetDlgItem(Contributor[i], 3006), BM_GETCHECK, 0, 0) == BST_CHECKED) {
-                BOOL translated = FALSE;
-                UINT cost_val = GetDlgItemInt(Contributor[i], 3007, &translated, FALSE);
-                if (!translated || cost_val > 2147483647U) {
+                BOOL cost_ok = FALSE;
+                int cost = (int)GetDlgItemInt(Contributor[i], 3007, &cost_ok, FALSE);
+                if (!cost_ok || cost < 0) {
                     MessageBoxW(main_hwnd, L"체크된 참여자의 개별 금액을 올바르게 입력해주세요.", L"입력 오류",
                                 MB_OK | MB_ICONWARNING);
                     return 0;
                 }
                 members_idx[checks] = i;
-                costs[checks] = (int)cost_val;
+                costs[checks] = cost;
                 checks++;
             }
         }
@@ -977,15 +976,23 @@ int SubmitEvent(void) { // 지출 등록 입력값 검증 및 create_event 호�
 }
 
 void UpdateCostInputState(void) { // 자동 분배 체크 여부에 따라 전체 금액(3002, 3009) / 개별 금액(3007, 3008) 표시 전환
-    BOOL is_auto = (SendMessageW(GetDlgItem(EventRegisterPage_hwnd, 3005), BM_GETCHECK, 0, 0) == BST_CHECKED);
-    int total_cmd = is_auto ? SW_SHOW : SW_HIDE;
-    int each_cmd = is_auto ? SW_HIDE : SW_SHOW;
+    int is_auto = (SendMessageW(GetDlgItem(EventRegisterPage_hwnd, 3005), BM_GETCHECK, 0, 0) == BST_CHECKED);
 
-    ShowWindow(GetDlgItem(EventRegisterPage_hwnd, 3002), total_cmd);
-    ShowWindow(GetDlgItem(EventRegisterPage_hwnd, 3009), total_cmd);
+    if (is_auto) {
+        ShowWindow(GetDlgItem(EventRegisterPage_hwnd, 3002), SW_SHOW);
+        ShowWindow(GetDlgItem(EventRegisterPage_hwnd, 3009), SW_SHOW);
 
-    for (int i = 0; i < member_count; i++) {
-        ShowWindow(GetDlgItem(Contributor[i], 3007), each_cmd);
-        ShowWindow(GetDlgItem(Contributor[i], 3008), each_cmd);
+        for (int i = 0; i < member_count; i++) {
+            ShowWindow(GetDlgItem(Contributor[i], 3007), SW_HIDE);
+            ShowWindow(GetDlgItem(Contributor[i], 3008), SW_HIDE);
+        }
+    } else {
+        ShowWindow(GetDlgItem(EventRegisterPage_hwnd, 3002), SW_HIDE);
+        ShowWindow(GetDlgItem(EventRegisterPage_hwnd, 3009), SW_HIDE);
+
+        for (int i = 0; i < member_count; i++) {
+            ShowWindow(GetDlgItem(Contributor[i], 3007), SW_SHOW);
+            ShowWindow(GetDlgItem(Contributor[i], 3008), SW_SHOW);
+        }
     }
 }
