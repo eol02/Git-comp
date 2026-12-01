@@ -1444,3 +1444,4 @@ void TitleSave(void) {
         WideCharToMultiByte(CP_UTF8, 0, title, -1, filename, sizeof(filename), NULL, NULL);
         strcat_s(filename, sizeof(filename), ".txt");
     }
+}
