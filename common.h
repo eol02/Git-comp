@@ -138,5 +138,7 @@ void print_session_list(void);
 int select_session(int index);
 int save_current_session(void);
 int load_session(const char *filename, char name[]);
+int rename_session(int index, char new_name[]);
+int delete_session(int index);
 
 #endif

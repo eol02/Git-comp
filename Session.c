@@ -85,6 +85,46 @@ int select_session(int index) {
     printf("'%s' 세션으로 전환되었습니다.\n", sessions[idx].name);
     return 1;
 }
+// 세션 삭제
+int delete_session(int index) {
+    int idx = index - 1;
+
+    if (idx < 0 || idx >= session_count) {
+        printf("잘못된 세션 번호입니다.\n");
+        return 0;
+    }
+
+    for (int i = idx; i < session_count - 1; i++) {
+        sessions[i] = sessions[i + 1];
+    }
+    session_count--;
+
+    if (current_session == idx) {
+        current_session = -1;
+        member_count = 0;
+        event_count = 0;
+    } else if (current_session > idx) {
+        current_session--;
+    }
+
+    printf("세션이 삭제되었습니다.\n");
+    return 1;
+}
+
+// 세션 이름 변경
+int rename_session(int index, char new_name[]) {
+    int idx = index - 1;
+
+    if (idx < 0 || idx >= session_count) {
+        printf("잘못된 세션 번호입니다.\n");
+        return 0;
+    }
+
+    strcpy(sessions[idx].name, new_name);
+
+    printf("세션 이름이 변경되었습니다.\n");
+    return 1;
+}
 
 // 현재 세션을 파일로 저장
 int save_current_session(void) {
