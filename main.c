@@ -6,10 +6,9 @@ HWND Member[MAX_MEMBERS] = {0};
 HWND Contributor[MAX_MEMBERS] = {0};
 HWND EventList[MAX_EVENTS] = { 0 };
 HWND TransferList[MAX_MEMBERS] = { 0 };
-HWND FileList[100] = { 0 };
 int Member_index = 0;
 int transfer_count = 0;
-char filename[TITLE_LEN + 4];
+char filename[TITLE_LEN + 5];
 
 HWND main_hwnd = NULL;
 HWND MainPage_hwnd = NULL;
@@ -29,8 +28,10 @@ HWND InputTitle_hwnd = NULL;
 LRESULT CALLBACK Default_Proc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
 LRESULT CALLBACK Page_Proc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
 LRESULT CALLBACK ScrollPanel_Proc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
+LRESULT CALLBACK FileContent_Proc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
 void RegisterPageClass(HINSTANCE hInstance);
 void RegisterScrollPanelClass(HINSTANCE hInstance);
+void RegisterFileContentClass(HINSTANCE hInstance);
 HWND CreatePageWindow(HINSTANCE hInstance, HWND parent);
 HWND CreateScrollPanel(HINSTANCE hInstance, HWND parent, int nMax, int y, int height);
 void LoadMemberList(HINSTANCE hInstance, HWND parent);
@@ -66,6 +67,7 @@ int WINAPI wWinMain(
     RegisterClassW(&wc); // 창 클래스 등록
     RegisterPageClass(hInstance);
     RegisterScrollPanelClass(hInstance);
+    RegisterFileContentClass(hInstance);
 
     main_hwnd = CreateWindowExW( // 메인 창 생성
         0,
@@ -268,6 +270,31 @@ LRESULT CALLBACK ScrollPanel_Proc( // 스크롤 패널 프로시저
     return DefWindowProcW(hwnd, uMsg, wParam, lParam);
 }
 
+LRESULT CALLBACK FileContent_Proc( //파일 목록 프로시저
+    HWND hwnd,
+    UINT uMsg,
+    WPARAM wParam,
+    LPARAM lParam) {
+    wchar_t file[TITLE_LEN + 5];
+
+    switch (uMsg) {
+        case WM_COMMAND:
+            if (HIWORD(wParam) == BN_CLICKED) {
+                GetWindowTextW((HWND)lParam, file, TITLE_LEN + 5);
+                WideCharToMultiByte(CP_UTF8, 0, file, -1, filename, sizeof(filename), NULL, NULL);
+
+                loadData(filename);
+                UpdateMemberCount();
+                ShowWindow(MainPage_hwnd, SW_HIDE);
+                LoadEventList(GetModuleHandleW(NULL), EventListContent_hwnd);
+                ShowWindow(GroupManagePage_hwnd, SW_SHOW);
+            }
+            return 0;
+    }
+
+    return DefWindowProcW(hwnd, uMsg, wParam, lParam);
+}
+
 void RegisterPageClass(HINSTANCE hInstance) { // 페이지 클래스 등록 함수
     WNDCLASSW wc = {0};
 
@@ -285,6 +312,17 @@ void RegisterScrollPanelClass(HINSTANCE hInstance) { // 스크롤 패널 클래�
     wc.lpfnWndProc = ScrollPanel_Proc;
     wc.hInstance = hInstance;
     wc.lpszClassName = L"ScrollPanel_Class";
+    wc.hbrBackground = (HBRUSH)(COLOR_WINDOW + 1);
+
+    RegisterClassW(&wc);
+}
+
+void RegisterFileContentClass(HINSTANCE hInstance) { // 파일 목록 클래스 등록 함수
+    WNDCLASSW wc = { 0 };
+
+    wc.lpfnWndProc = FileContent_Proc;
+    wc.hInstance = hInstance;
+    wc.lpszClassName = L"FileContent_Class";
     wc.hbrBackground = (HBRUSH)(COLOR_WINDOW + 1);
 
     RegisterClassW(&wc);
@@ -541,9 +579,9 @@ void LoadFileList(HINSTANCE hInstance, HWND parent) { //파일 목록 출력
     if (hFind != INVALID_HANDLE_VALUE) {
         HWND FileList_hwnd = CreateWindowExW(
             0,
-            L"STATIC",
-            NULL,
-            WS_CHILD | WS_BORDER | WS_VISIBLE,
+            L"BUTTON",
+            fd.cFileName,
+            WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON | BS_FLAT,
             15,
             10,
             550,
@@ -554,32 +592,14 @@ void LoadFileList(HINSTANCE hInstance, HWND parent) { //파일 목록 출력
             NULL
         );
 
-        HWND FileName_hwnd = CreateWindowExW(
-            0,
-            L"STATIC",
-            NULL,
-            WS_CHILD | WS_VISIBLE | SS_LEFT | SS_CENTERIMAGE,
-            20,
-            0,
-            330,
-            53,
-            FileList_hwnd,
-            NULL,
-            hInstance,
-            NULL
-        );
-
-        SetWindowTextW(FileName_hwnd, fd.cFileName);
-
-        FileList[count] = FileList_hwnd;
         count++;
 
         while (FindNextFileW(hFind, &fd) && count < 100) {
             HWND FileList_hwnd = CreateWindowExW(
                 0,
-                L"STATIC",
-                NULL,
-                WS_CHILD | WS_BORDER | WS_VISIBLE,
+                L"BUTTON",
+                fd.cFileName,
+                WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON | BS_FLAT,
                 15,
                 10 + count * (55 + 10),
                 550,
@@ -590,24 +610,6 @@ void LoadFileList(HINSTANCE hInstance, HWND parent) { //파일 목록 출력
                 NULL
             );
 
-            HWND FileName_hwnd = CreateWindowExW(
-                0,
-                L"STATIC",
-                NULL,
-                WS_CHILD | WS_VISIBLE | SS_LEFT | SS_CENTERIMAGE,
-                20,
-                0,
-                330,
-                53,
-                FileList_hwnd,
-                NULL,
-                hInstance,
-                NULL
-            );
-
-            SetWindowTextW(FileName_hwnd, fd.cFileName);
-
-            FileList[count] = FileList_hwnd;
             count++;
         }
 
@@ -788,7 +790,7 @@ HWND MainPage(HINSTANCE hInstance, HWND parent) { // 메인 페이지
 
     FileListContent_hwnd = CreateWindowExW(
         0,
-        L"STATIC",
+        L"FileContent_Class",
         NULL,
         WS_CHILD | WS_VISIBLE,
         0,
