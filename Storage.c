@@ -1,11 +1,27 @@
 #define _CRT_SECURE_NO_WARNINGS // fscanf/strcpy의 unsafe 함수 사용 경고를 무시
 
 #include "common.h"
+#include <Windows.h>
+#include <string.h>
+
+static FILE *openUtf8File(const char *filename, const wchar_t *mode) {
+    wchar_t wide_filename[MAX_PATH];
+
+    int result = MultiByteToWideChar(
+        CP_UTF8, 0, filename, -1,
+        wide_filename, MAX_PATH);
+
+    if (result == 0) {
+        return NULL;
+    }
+
+    return _wfopen(wide_filename, mode);
+}
 
 // ================== 데이터 저장 함수 ==========================
 int saveData(const char *filename) {
 
-    FILE *fp = fopen(filename, "w");
+    FILE *fp = openUtf8File(filename, L"w");
 
     if (fp == NULL) {
         printf("[ERROR] 파일을 열 수 없습니다: %s\n", filename);
@@ -46,7 +62,7 @@ int saveData(const char *filename) {
 // =================데이터 불러오기 함수==========================
 int loadData(const char *filename) {
 
-    FILE *fp = fopen(filename, "r");
+    FILE *fp = openUtf8File(filename, L"r");
 
     if (fp == NULL) {
         printf("[저장된 파일이 없습니다: %s]\n", filename);

@@ -128,7 +128,7 @@ int rename_session(int index, char new_name[]) {
 
 // 현재 세션을 파일로 저장
 int save_current_session(void) {
-    char filename[30];
+    char filename[NAME_LEN + 5];
 
     if (current_session == -1) {
         printf("저장할 세션이 없습니다.\n");
@@ -137,7 +137,9 @@ int save_current_session(void) {
 
     save_to_session(current_session);
 
-    sprintf(filename, "%s.txt", sessions[current_session].name);
+    strcpy(filename, sessions[current_session].name);
+    strcat(filename, ".txt");
+
     return saveData(filename);
 }
 
