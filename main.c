@@ -2,8 +2,8 @@
 #include <Windows.h>
 #include <string.h>
 
-HWND Member[MAX_MEMBERS] = {0};
-HWND Contributor[MAX_MEMBERS] = {0};
+HWND Member[MAX_MEMBERS] = { 0 };
+HWND Contributor[MAX_MEMBERS] = { 0 };
 HWND EventList[MAX_EVENTS] = { 0 };
 HWND TransferList[MAX_MEMBERS] = { 0 };
 int Member_index = 0;
@@ -40,7 +40,7 @@ void LoadTransferList(HINSTANCE hInstance, HWND parent);
 void LoadFileList(HINSTANCE hInstance, HWND parent);
 HWND AddMemberList(HINSTANCE hInstance, HWND parent);
 void DeleteMemberList(HWND Member[]);
-void SignupMember(HWND Member[], char Signup[][NAME_LEN]);
+int SignupMember(HWND Member[], char Signup[][NAME_LEN]);
 HWND MainPage(HINSTANCE hInstance, HWND parent);
 HWND CreateGroupPage(HINSTANCE hInstance, HWND parent);
 HWND GroupManagePage(HINSTANCE hInstance, HWND parent);
@@ -49,8 +49,9 @@ HWND SettlementPage(HINSTANCE hInstance, HWND parent);
 void UpdateMemberCount(void);
 void LoadPayer(void);
 int SubmitEvent(void);
-void TitleSave(void);
+int TitleSave(void);
 void UpdateCostInputState(void);
+void ResetMemory(void);
 
 int WINAPI wWinMain(
     HINSTANCE hInstance,
@@ -91,7 +92,6 @@ int WINAPI wWinMain(
     }
 
     MainPage_hwnd = MainPage(hInstance, main_hwnd);
-    CreateGroupPage_hwnd = CreateGroupPage(hInstance, main_hwnd);
     GroupManagePage_hwnd = GroupManagePage(hInstance, main_hwnd);
 
     ShowWindow(main_hwnd, SW_SHOW);
@@ -142,7 +142,8 @@ LRESULT CALLBACK Page_Proc( // 페이지 창 프로시저
         if (HIWORD(wParam) == BN_CLICKED) {
             switch (LOWORD(wParam)) {
             case 1001:
-                ShowWindow(MainPage_hwnd, SW_HIDE);
+                DestroyWindow(MainPage_hwnd);
+                CreateGroupPage_hwnd = CreateGroupPage(GetModuleHandleW(NULL), main_hwnd);
                 ShowWindow(CreateGroupPage_hwnd, SW_SHOW);
                 break;
 
@@ -161,16 +162,21 @@ LRESULT CALLBACK Page_Proc( // 페이지 창 프로시저
                 break;
 
             case 2005:
-                TitleSave();
-                SignupMember(Member, members);
-                UpdateMemberCount();
-                ShowWindow(CreateGroupPage_hwnd, SW_HIDE);
-                LoadEventList(GetModuleHandleW(NULL), EventListContent_hwnd);
-                ShowWindow(GroupManagePage_hwnd, SW_SHOW);
+                if (SignupMember(Member, members) == 1) {
+                    if (TitleSave() == 1) {
+                        UpdateMemberCount();
+                        DestroyWindow(CreateGroupPage_hwnd);
+                        GroupManagePage_hwnd = GroupManagePage(GetModuleHandleW(NULL), main_hwnd);
+                        LoadEventList(GetModuleHandleW(NULL), EventListContent_hwnd);
+                        ShowWindow(GroupManagePage_hwnd, SW_SHOW);
+                    }
+                }
+
                 break;
 
             case 2007:
-                ShowWindow(CreateGroupPage_hwnd, SW_HIDE);
+                DestroyWindow(CreateGroupPage_hwnd);
+                MainPage_hwnd = MainPage(GetModuleHandleW(NULL), main_hwnd);
                 ShowWindow(MainPage_hwnd, SW_SHOW);
                 break;
 
@@ -212,11 +218,22 @@ LRESULT CALLBACK Page_Proc( // 페이지 창 프로시저
                 break;
 
             case 4004:
-                saveData(filename);
+                if (saveData(filename) != 1) {
+                    MessageBoxW(main_hwnd, L"저장에 실패하였습니다.", L"저장 오류",
+                        MB_OK | MB_ICONWARNING);
+                }
+                
+                else {
+                    MessageBoxW(main_hwnd, L"저장이 완료되었습니다.", L"저장 성공",
+                        MB_OK | MB_ICONWARNING);
+                }
+
                 break;
 
             case 4005:
-                ShowWindow(GroupManagePage_hwnd, SW_HIDE);
+                DestroyWindow(GroupManagePage_hwnd);
+                ResetMemory();
+                MainPage_hwnd = MainPage(GetModuleHandleW(NULL), main_hwnd);
                 ShowWindow(MainPage_hwnd, SW_SHOW);
                 break;
 
@@ -303,9 +320,11 @@ LRESULT CALLBACK FileContent_Proc( //파일 목록 프로시저
                 GetWindowTextW((HWND)lParam, file, TITLE_LEN + 5);
                 WideCharToMultiByte(CP_UTF8, 0, file, -1, filename, sizeof(filename), NULL, NULL);
 
+                strcat_s(filename, sizeof(filename), ".txt");
                 loadData(filename);
                 UpdateMemberCount();
-                ShowWindow(MainPage_hwnd, SW_HIDE);
+                DestroyWindow(MainPage_hwnd);
+                GroupManagePage_hwnd = GroupManagePage(GetModuleHandleW(NULL), main_hwnd);
                 LoadEventList(GetModuleHandleW(NULL), EventListContent_hwnd);
                 ShowWindow(GroupManagePage_hwnd, SW_SHOW);
             }
@@ -597,6 +616,8 @@ void LoadFileList(HINSTANCE hInstance, HWND parent) { //파일 목록 출력
     HANDLE hFind = FindFirstFileW(L"*.txt", &fd);
 
     if (hFind != INVALID_HANDLE_VALUE) {
+        fd.cFileName[wcslen(fd.cFileName) - 4] = L'\0';
+
         HWND FileList_hwnd = CreateWindowExW(
             0,
             L"BUTTON",
@@ -615,6 +636,8 @@ void LoadFileList(HINSTANCE hInstance, HWND parent) { //파일 목록 출력
         count++;
 
         while (FindNextFileW(hFind, &fd) && count < 100) {
+            fd.cFileName[wcslen(fd.cFileName) - 4] = L'\0';
+
             HWND FileList_hwnd = CreateWindowExW(
                 0,
                 L"BUTTON",
@@ -741,14 +764,14 @@ void DeleteMemberList(HWND Member[]) { // 멤버 목록 삭제 함수
     }
 }
 
-void SignupMember(HWND Member[], char Signup[][NAME_LEN]) { // 멤버 등록 함수
+int SignupMember(HWND Member[], char Signup[][NAME_LEN]) { // 멤버 등록 함수
     wchar_t tmp[NAME_LEN];
     char utf8_name[NAME_LEN];
 
     if (Member_index == 0) {
         MessageBoxW(main_hwnd, L"멤버가 없습니다.", L"생성 오류",
                     MB_OK | MB_ICONWARNING);
-        return;
+        return 0;
     }
 
     else
@@ -757,14 +780,14 @@ void SignupMember(HWND Member[], char Signup[][NAME_LEN]) { // 멤버 등록 함
                 MessageBoxW(main_hwnd, L"이름을 입력해주세요.", L"입력 오류",
                             MB_OK | MB_ICONWARNING);
 
-                return;
+                return 0;
             }
 
             else if (GetWindowTextLengthW(GetDlgItem(Member[i], 2004)) >= NAME_LEN) {
                 MessageBoxW(main_hwnd, L"입력 범위를 초과하였습니다.", L"입력 오류",
                             MB_OK | MB_ICONWARNING);
 
-                return;
+                return 0;
             }
 
             // 한글 입력시에 UTF-8에서의 바이트 크기를 검사하여 오류 점검 (한글 최대 6글자)
@@ -773,7 +796,7 @@ void SignupMember(HWND Member[], char Signup[][NAME_LEN]) { // 멤버 등록 함
             if (utf8_bytes == 0 || utf8_bytes > NAME_LEN) {
                 MessageBoxW(main_hwnd, L"한글 이름이 너무 깁니다.", L"입력 오류",
                             MB_OK | MB_ICONWARNING);
-                return;
+                return 0;
             }
         }
 
@@ -798,9 +821,11 @@ void SignupMember(HWND Member[], char Signup[][NAME_LEN]) { // 멤버 등록 함
             memset(members, 0, sizeof(members));
             MessageBoxW(main_hwnd, L"멤버 등록에 실패하였습니다.", L"등록 오류",
                         MB_OK | MB_ICONWARNING);
-            return;
+            return 0;
         }
     }
+
+    return 1;
 }
 
 HWND MainPage(HINSTANCE hInstance, HWND parent) { // 메인 페이지
@@ -1425,18 +1450,22 @@ void UpdateCostInputState(void) { // 자동 분배 체크 여부에 따라 전�
     }
 }
 
-void TitleSave(void) {
+int TitleSave(void) {
     wchar_t title[TITLE_LEN];
     int titlelen = GetWindowTextLengthW(InputTitle_hwnd);
 
     if (titlelen == 0) {
         MessageBoxW(main_hwnd, L"제목을 입력해주세요.", L"입력 오류",
             MB_OK | MB_ICONWARNING);
+
+        return 0;
     }
 
     else if (titlelen >= TITLE_LEN) {
         MessageBoxW(main_hwnd, L"입력 범위를 초과하였습니다.", L"입력 오류",
             MB_OK | MB_ICONWARNING);
+
+        return 0;
     }
 
     else {
@@ -1444,4 +1473,22 @@ void TitleSave(void) {
         WideCharToMultiByte(CP_UTF8, 0, title, -1, filename, sizeof(filename), NULL, NULL);
         strcat_s(filename, sizeof(filename), ".txt");
     }
+
+    return 1;
+}
+
+void ResetMemory(void) { //메모리 초기화 함수
+    memset(Member, 0, sizeof(Member));
+    memset(Contributor, 0, sizeof(Contributor));
+    memset(EventList, 0, sizeof(EventList));
+    memset(TransferList, 0, sizeof(TransferList));
+    memset(filename, 0, sizeof(filename));
+
+    Member_index = 0;
+    transfer_count = 0;  //main.c 내의 전역 변수 초기화
+    
+    memset(members, 0, sizeof(members));
+    memset(events, 0, sizeof(events));
+    event_count = 0;
+    member_count = 0;  //헤더의 전역 변수 초기화
 }
