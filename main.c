@@ -166,6 +166,8 @@ LRESULT CALLBACK Page_Proc( // 페이지 창 프로시저
                     if (TitleSave() == 1) {
                         UpdateMemberCount();
                         DestroyWindow(CreateGroupPage_hwnd);
+                        Member_index = 0;
+                        memset(Member, 0, sizeof(Member));
                         GroupManagePage_hwnd = GroupManagePage(GetModuleHandleW(NULL), main_hwnd);
                         LoadEventList(GetModuleHandleW(NULL), EventListContent_hwnd);
                         ShowWindow(GroupManagePage_hwnd, SW_SHOW);
@@ -176,6 +178,8 @@ LRESULT CALLBACK Page_Proc( // 페이지 창 프로시저
 
             case 2007:
                 DestroyWindow(CreateGroupPage_hwnd);
+                Member_index = 0;
+                memset(Member, 0, sizeof(Member));
                 MainPage_hwnd = MainPage(GetModuleHandleW(NULL), main_hwnd);
                 ShowWindow(MainPage_hwnd, SW_SHOW);
                 break;
@@ -554,6 +558,13 @@ void LoadEventList(HINSTANCE hInstance, HWND parent) { //그룹 관리 페이지
     wchar_t payer_name[6 + NAME_LEN];
     wchar_t name[NAME_LEN];
 
+    for (int i = 0; i < MAX_EVENTS; i++) {
+        if (EventList[i] != NULL) {
+            DestroyWindow(EventList[i]);
+            EventList[i] = NULL;
+        }
+    }
+
     for (int i = event_count - 1; i >= 0; i--) {
         MultiByteToWideChar(CP_UTF8, 0, events[i].title, -1, title, TITLE_LEN);
         MultiByteToWideChar(CP_UTF8, 0, members[events[i].payer], -1, name, NAME_LEN);
@@ -600,7 +611,7 @@ void LoadEventList(HINSTANCE hInstance, HWND parent) { //그룹 관리 페이지
             hInstance,
             NULL);
 
-        swprintf_s(payer_name, 6 + NAME_LEN, L"결제자: %s", name);
+        swprintf_s(payer_name, 6 + NAME_LEN, L"결제자: %ls", name);
         SetWindowTextW(name_hwnd, payer_name);
         SetWindowTextW(title_hwnd, title);
 
