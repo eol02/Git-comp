@@ -1586,7 +1586,7 @@ void LoadEventToForm(int idx) { // 기존 이벤트 내용을 지출 등록 폼�
         }
     }
 
-    SetWindowTextW(GetDlgItem(EventRegisterPage_hwnd, 3003), L"수정");
+    SetWindowTextW(GetDlgItem(EventRegisterPage_hwnd, 3003), L"저장");
     ShowWindow(GetDlgItem(EventRegisterPage_hwnd, 3010), SW_SHOW);
 }
 
