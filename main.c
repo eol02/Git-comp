@@ -6,9 +6,11 @@ HWND Member[MAX_MEMBERS] = { 0 };
 HWND Contributor[MAX_MEMBERS] = { 0 };
 HWND EventList[MAX_EVENTS] = { 0 };
 HWND TransferList[MAX_MEMBERS] = { 0 };
+int Member_origin[MAX_MEMBERS] = { 0 };
 int Member_index = 0;
 int transfer_count = 0;
 int editing_event_idx = -1;
+int is_member_edit_mode = 0;
 char filename[TITLE_LEN + 5];
 
 HWND main_hwnd = NULL;
@@ -55,6 +57,9 @@ int SubmitEvent(void);
 int TitleSave(void);
 void UpdateCostInputState(void);
 void LoadEventToForm(int idx);
+void LoadExistingMembers(HINSTANCE hInstance, HWND parent);
+int IsMemberInEvents(int member_idx);
+int SaveMemberChanges(HWND Member[]);
 void ResetMemory(void);
 
 int WINAPI wWinMain(
@@ -147,6 +152,9 @@ LRESULT CALLBACK Page_Proc( // 페이지 창 프로시저
         if (HIWORD(wParam) == BN_CLICKED) {
             switch (LOWORD(wParam)) {
             case 1001:
+                is_member_edit_mode = 0;
+                Member_index = 0;
+                memset(Member, 0, sizeof(Member));
                 DestroyWindow(MainPage_hwnd);
                 CreateGroupPage_hwnd = CreateGroupPage(GetModuleHandleW(NULL), main_hwnd);
                 ShowWindow(CreateGroupPage_hwnd, SW_SHOW);
@@ -156,6 +164,7 @@ LRESULT CALLBACK Page_Proc( // 페이지 창 프로시저
                 HWND new_item = AddMemberList(GetModuleHandleW(NULL), MemberContent_hwnd);
                 if (new_item != NULL) {
                     Member[Member_index] = new_item;
+                    Member_origin[Member_index] = -1;
                     ShowWindow(Member[Member_index], SW_SHOW);
                     Member_index++;
                 }
@@ -167,15 +176,28 @@ LRESULT CALLBACK Page_Proc( // 페이지 창 프로시저
                 break;
 
             case 2005:
-                if (SignupMember(Member, members) == 1) {
-                    if (TitleSave() == 1) {
-                        UpdateMemberCount();
+                if (is_member_edit_mode == 1) {
+                    if (SaveMemberChanges(Member) == 1) {
+                        is_member_edit_mode = 0;
                         DestroyWindow(CreateGroupPage_hwnd);
+                        CreateGroupPage_hwnd = NULL;
                         Member_index = 0;
                         memset(Member, 0, sizeof(Member));
-                        GroupManagePage_hwnd = GroupManagePage(GetModuleHandleW(NULL), main_hwnd);
+                        UpdateMemberCount();
                         LoadEventList(GetModuleHandleW(NULL), EventListContent_hwnd);
                         ShowWindow(GroupManagePage_hwnd, SW_SHOW);
+                    }
+                } else {
+                    if (SignupMember(Member, members) == 1) {
+                        if (TitleSave() == 1) {
+                            UpdateMemberCount();
+                            DestroyWindow(CreateGroupPage_hwnd);
+                            Member_index = 0;
+                            memset(Member, 0, sizeof(Member));
+                            GroupManagePage_hwnd = GroupManagePage(GetModuleHandleW(NULL), main_hwnd);
+                            LoadEventList(GetModuleHandleW(NULL), EventListContent_hwnd);
+                            ShowWindow(GroupManagePage_hwnd, SW_SHOW);
+                        }
                     }
                 }
 
@@ -185,8 +207,13 @@ LRESULT CALLBACK Page_Proc( // 페이지 창 프로시저
                 DestroyWindow(CreateGroupPage_hwnd);
                 Member_index = 0;
                 memset(Member, 0, sizeof(Member));
-                MainPage_hwnd = MainPage(GetModuleHandleW(NULL), main_hwnd);
-                ShowWindow(MainPage_hwnd, SW_SHOW);
+                if (is_member_edit_mode == 1) {
+                    is_member_edit_mode = 0;
+                    ShowWindow(GroupManagePage_hwnd, SW_SHOW);
+                } else {
+                    MainPage_hwnd = MainPage(GetModuleHandleW(NULL), main_hwnd);
+                    ShowWindow(MainPage_hwnd, SW_SHOW);
+                }
                 break;
 
             case 3003:
@@ -226,6 +253,19 @@ LRESULT CALLBACK Page_Proc( // 페이지 창 프로시저
                         }
                     }
                 }
+                break;
+
+            case 4001:
+                is_member_edit_mode = 1;
+                Member_index = 0;
+                memset(Member, 0, sizeof(Member));
+                CreateGroupPage_hwnd = CreateGroupPage(GetModuleHandleW(NULL), main_hwnd);
+                ShowWindow(GetDlgItem(CreateGroupPage_hwnd, 2006), SW_HIDE);
+                ShowWindow(GetDlgItem(CreateGroupPage_hwnd, 2008), SW_HIDE);
+                SetWindowTextW(GetDlgItem(CreateGroupPage_hwnd, 2005), L"저장");
+                LoadExistingMembers(GetModuleHandleW(NULL), MemberContent_hwnd);
+                ShowWindow(GroupManagePage_hwnd, SW_HIDE);
+                ShowWindow(CreateGroupPage_hwnd, SW_SHOW);
                 break;
 
             case 4002:
@@ -792,12 +832,20 @@ void LoadTransferList(HINSTANCE hInstance, HWND parent) { //정산 목록 출력
 }
 
 void DeleteMemberList(HWND Member[]) { // 멤버 목록 삭제 함수
+    int blocked = 0;
+
     for (int i = Member_index - 1; i >= 0; i--) {
         if (SendMessageW(GetDlgItem(Member[i], 2003), BM_GETCHECK, 0, 0) == BST_CHECKED) {
+            if (is_member_edit_mode == 1 && Member_origin[i] >= 0 && IsMemberInEvents(Member_origin[i])) {
+                blocked = 1;
+                continue;
+            }
+
             DestroyWindow(Member[i]);
 
             for (int j = i; j < Member_index - 1; j++) { // 수정: Member_index에 - 1 추가(마지막 칸에서 범위 초과 방지)
                 Member[j] = Member[j + 1];
+                Member_origin[j] = Member_origin[j + 1];
 
                 SetWindowPos(Member[j], NULL,
                              15, 10 + j * (55 + 5), 0, 0,
@@ -806,6 +854,11 @@ void DeleteMemberList(HWND Member[]) { // 멤버 목록 삭제 함수
 
             Member_index--;
         }
+    }
+
+    if (blocked) {
+        MessageBoxW(main_hwnd, L"이벤트 내에 있어 삭제가 불가능합니다.", L"삭제 오류",
+                    MB_OK | MB_ICONWARNING);
     }
 }
 
@@ -1023,7 +1076,7 @@ HWND CreateGroupPage(HINSTANCE hInstance, HWND parent) { // 그룹 생성 페이
         70,
         20,
         CreateGroupPage_hwnd,
-        NULL,
+        (HMENU)2008,
         hInstance,
         NULL);
 
@@ -1537,6 +1590,103 @@ void LoadEventToForm(int idx) { // 기존 이벤트 내용을 지출 등록 폼�
     ShowWindow(GetDlgItem(EventRegisterPage_hwnd, 3010), SW_SHOW);
 }
 
+int IsMemberInEvents(int member_idx) { // 이벤트 결제자 또는 참여자로 등록된 멤버인지 확인
+    for (int i = 0; i < event_count; i++) {
+        if (events[i].payer == member_idx || events[i].participants[member_idx] == 1) {
+            return 1;
+        }
+    }
+
+    return 0;
+}
+
+void LoadExistingMembers(HINSTANCE hInstance, HWND parent) { // 멤버 관리 페이지에 기존 멤버 불러오기
+    wchar_t name[NAME_LEN];
+
+    for (int i = 0; i < member_count; i++) {
+        HWND new_item = AddMemberList(hInstance, parent);
+        if (new_item != NULL) {
+            MultiByteToWideChar(CP_UTF8, 0, members[i], -1, name, NAME_LEN);
+            SetWindowTextW(GetDlgItem(new_item, 2004), name);
+            Member[Member_index] = new_item;
+            Member_origin[Member_index] = i;
+            ShowWindow(Member[Member_index], SW_SHOW);
+            Member_index++;
+        }
+    }
+}
+
+int SaveMemberChanges(HWND Member[]) { // 멤버 관리 변경사항(수정/삭제/추가) 일괄 반영
+    wchar_t tmp[NAME_LEN];
+    char utf8_name[NAME_LEN];
+
+    if (Member_index == 0) {
+        MessageBoxW(main_hwnd, L"멤버가 없습니다.", L"저장 오류",
+                    MB_OK | MB_ICONWARNING);
+        return 0;
+    }
+
+    for (int i = 0; i < Member_index; i++) {
+        if (GetWindowTextLengthW(GetDlgItem(Member[i], 2004)) == 0) {
+            MessageBoxW(main_hwnd, L"이름을 입력해주세요.", L"입력 오류",
+                        MB_OK | MB_ICONWARNING);
+            return 0;
+        } else if (GetWindowTextLengthW(GetDlgItem(Member[i], 2004)) >= NAME_LEN) {
+            MessageBoxW(main_hwnd, L"입력 범위를 초과하였습니다.", L"입력 오류",
+                        MB_OK | MB_ICONWARNING);
+            return 0;
+        }
+
+        GetWindowTextW(GetDlgItem(Member[i], 2004), tmp, NAME_LEN);
+        int utf8_bytes = WideCharToMultiByte(CP_UTF8, 0, tmp, -1, NULL, 0, NULL, NULL);
+        if (utf8_bytes == 0 || utf8_bytes > NAME_LEN) {
+            MessageBoxW(main_hwnd, L"한글 이름이 너무 깁니다.", L"입력 오류",
+                        MB_OK | MB_ICONWARNING);
+            return 0;
+        }
+    }
+
+    int orig_count = member_count;
+    int kept[MAX_MEMBERS] = { 0 };
+
+    for (int i = 0; i < Member_index; i++) {
+        if (Member_origin[i] >= 0) {
+            GetWindowTextW(GetDlgItem(Member[i], 2004), tmp, NAME_LEN);
+            WideCharToMultiByte(CP_UTF8, 0, tmp, -1, utf8_name, NAME_LEN, NULL, NULL);
+            if (!update_member(Member_origin[i], utf8_name)) {
+                MessageBoxW(main_hwnd, L"멤버 수정에 실패하였습니다.", L"수정 오류",
+                            MB_OK | MB_ICONWARNING);
+                return 0;
+            }
+            kept[Member_origin[i]] = 1;
+        }
+    }
+
+    for (int k = orig_count - 1; k >= 0; k--) {
+        if (kept[k] == 0) {
+            if (!delete_member(k)) {
+                MessageBoxW(main_hwnd, L"이벤트 내에 있어 삭제가 불가능합니다.", L"삭제 오류",
+                            MB_OK | MB_ICONWARNING);
+                return 0;
+            }
+        }
+    }
+
+    for (int i = 0; i < Member_index; i++) {
+        if (Member_origin[i] == -1) {
+            GetWindowTextW(GetDlgItem(Member[i], 2004), tmp, NAME_LEN);
+            WideCharToMultiByte(CP_UTF8, 0, tmp, -1, utf8_name, NAME_LEN, NULL, NULL);
+            if (!add_member(utf8_name)) {
+                MessageBoxW(main_hwnd, L"멤버 추가에 실패하였습니다.", L"등록 오류",
+                            MB_OK | MB_ICONWARNING);
+                return 0;
+            }
+        }
+    }
+
+    return 1;
+}
+
 int TitleSave(void) {
     wchar_t title[TITLE_LEN];
     int titlelen = GetWindowTextLengthW(InputTitle_hwnd);
@@ -1566,6 +1716,7 @@ int TitleSave(void) {
 
 void ResetMemory(void) { //메모리 초기화 함수
     memset(Member, 0, sizeof(Member));
+    memset(Member_origin, 0, sizeof(Member_origin));
     memset(Contributor, 0, sizeof(Contributor));
     memset(EventList, 0, sizeof(EventList));
     memset(TransferList, 0, sizeof(TransferList));
@@ -1574,6 +1725,7 @@ void ResetMemory(void) { //메모리 초기화 함수
     Member_index = 0;
     transfer_count = 0;  //main.c 내의 전역 변수 초기화
     editing_event_idx = -1;
+    is_member_edit_mode = 0;
     
     memset(members, 0, sizeof(members));
     memset(events, 0, sizeof(events));
