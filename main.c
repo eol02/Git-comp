@@ -8,6 +8,7 @@ HWND EventList[MAX_EVENTS] = { 0 };
 HWND TransferList[MAX_MEMBERS] = { 0 };
 int Member_index = 0;
 int transfer_count = 0;
+int editing_event_idx = -1;
 char filename[TITLE_LEN + 5];
 
 HWND main_hwnd = NULL;
@@ -29,9 +30,11 @@ LRESULT CALLBACK Default_Proc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam
 LRESULT CALLBACK Page_Proc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
 LRESULT CALLBACK ScrollPanel_Proc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
 LRESULT CALLBACK FileContent_Proc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
+LRESULT CALLBACK EventContent_Proc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
 void RegisterPageClass(HINSTANCE hInstance);
 void RegisterScrollPanelClass(HINSTANCE hInstance);
 void RegisterFileContentClass(HINSTANCE hInstance);
+void RegisterEventContentClass(HINSTANCE hInstance);
 HWND CreatePageWindow(HINSTANCE hInstance, HWND parent);
 HWND CreateScrollPanel(HINSTANCE hInstance, HWND parent, int nMax, int y, int height);
 void LoadMemberList(HINSTANCE hInstance, HWND parent);
@@ -51,6 +54,7 @@ void LoadPayer(void);
 int SubmitEvent(void);
 int TitleSave(void);
 void UpdateCostInputState(void);
+void LoadEventToForm(int idx);
 void ResetMemory(void);
 
 int WINAPI wWinMain(
@@ -72,6 +76,7 @@ int WINAPI wWinMain(
     RegisterPageClass(hInstance);
     RegisterScrollPanelClass(hInstance);
     RegisterFileContentClass(hInstance);
+    RegisterEventContentClass(hInstance);
 
     main_hwnd = CreateWindowExW( // 메인 창 생성
         0,
@@ -186,6 +191,7 @@ LRESULT CALLBACK Page_Proc( // 페이지 창 프로시저
 
             case 3003:
                 if (SubmitEvent()) {
+                    editing_event_idx = -1;
                     DestroyWindow(EventRegisterPage_hwnd);
                     EventRegisterPage_hwnd = NULL;
                     LoadEventList(GetModuleHandleW(NULL), EventListContent_hwnd);
@@ -194,6 +200,7 @@ LRESULT CALLBACK Page_Proc( // 페이지 창 프로시저
                 break;
 
             case 3004:
+                editing_event_idx = -1;
                 DestroyWindow(EventRegisterPage_hwnd);
                 EventRegisterPage_hwnd = NULL;
                 ShowWindow(GroupManagePage_hwnd, SW_SHOW);
@@ -204,6 +211,7 @@ LRESULT CALLBACK Page_Proc( // 페이지 창 프로시저
                 break;
 
             case 4002:
+                editing_event_idx = -1;
                 EventRegisterPage_hwnd = EventRegisterPage(GetModuleHandleW(NULL), main_hwnd);
                 LoadPayer();
                 LoadMemberList(GetModuleHandleW(NULL), MemberListContent_hwnd);
@@ -338,6 +346,34 @@ LRESULT CALLBACK FileContent_Proc( //파일 목록 프로시저
     return DefWindowProcW(hwnd, uMsg, wParam, lParam);
 }
 
+LRESULT CALLBACK EventContent_Proc( // 이벤트 목록 프로시저
+    HWND hwnd,
+    UINT uMsg,
+    WPARAM wParam,
+    LPARAM lParam) {
+    switch (uMsg) {
+    case WM_COMMAND:
+        if (HIWORD(wParam) == BN_CLICKED) {
+            for (int i = 0; i < event_count; i++) {
+                if (EventList[i] == (HWND)lParam) {
+                    editing_event_idx = i;
+                    EventRegisterPage_hwnd = EventRegisterPage(GetModuleHandleW(NULL), main_hwnd);
+                    LoadPayer();
+                    LoadMemberList(GetModuleHandleW(NULL), MemberListContent_hwnd);
+                    UpdateCostInputState();
+                    LoadEventToForm(i);
+                    ShowWindow(GroupManagePage_hwnd, SW_HIDE);
+                    ShowWindow(EventRegisterPage_hwnd, SW_SHOW);
+                    break;
+                }
+            }
+        }
+        return 0;
+    }
+
+    return DefWindowProcW(hwnd, uMsg, wParam, lParam);
+}
+
 void RegisterPageClass(HINSTANCE hInstance) { // 페이지 클래스 등록 함수
     WNDCLASSW wc = {0};
 
@@ -366,6 +402,17 @@ void RegisterFileContentClass(HINSTANCE hInstance) { // 파일 목록 클래스 
     wc.lpfnWndProc = FileContent_Proc;
     wc.hInstance = hInstance;
     wc.lpszClassName = L"FileContent_Class";
+    wc.hbrBackground = (HBRUSH)(COLOR_WINDOW + 1);
+
+    RegisterClassW(&wc);
+}
+
+void RegisterEventContentClass(HINSTANCE hInstance) { // 이벤트 목록 클래스 등록 함수
+    WNDCLASSW wc = { 0 };
+
+    wc.lpfnWndProc = EventContent_Proc;
+    wc.hInstance = hInstance;
+    wc.lpszClassName = L"EventContent_Class";
     wc.hbrBackground = (HBRUSH)(COLOR_WINDOW + 1);
 
     RegisterClassW(&wc);
@@ -555,8 +602,8 @@ void LoadMemberList(HINSTANCE hInstance, HWND parent) { // 이벤트 페이지�
 
 void LoadEventList(HINSTANCE hInstance, HWND parent) { //그룹 관리 페이지에 이벤트 목록 불러오기
     wchar_t title[TITLE_LEN];
-    wchar_t payer_name[6 + NAME_LEN];
     wchar_t name[NAME_LEN];
+    wchar_t label[TITLE_LEN + NAME_LEN + 20];
 
     for (int i = 0; i < MAX_EVENTS; i++) {
         if (EventList[i] != NULL) {
@@ -568,12 +615,13 @@ void LoadEventList(HINSTANCE hInstance, HWND parent) { //그룹 관리 페이지
     for (int i = event_count - 1; i >= 0; i--) {
         MultiByteToWideChar(CP_UTF8, 0, events[i].title, -1, title, TITLE_LEN);
         MultiByteToWideChar(CP_UTF8, 0, members[events[i].payer], -1, name, NAME_LEN);
+        swprintf_s(label, sizeof(label) / sizeof(label[0]), L"%ls   (결제자: %ls)", title, name);
 
         HWND EventList_hwnd = CreateWindowExW(
             0,
-            L"STATIC",
-            NULL,
-            WS_CHILD | WS_BORDER | WS_VISIBLE,
+            L"BUTTON",
+            label,
+            WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON | BS_FLAT,
             15,
             10 + (event_count - 1 - i) * (55 + 10),
             550,
@@ -582,38 +630,6 @@ void LoadEventList(HINSTANCE hInstance, HWND parent) { //그룹 관리 페이지
             NULL,
             hInstance,
             NULL);
-
-        HWND title_hwnd = CreateWindowExW(
-            0,
-            L"STATIC",
-            NULL,
-            WS_CHILD | WS_VISIBLE | SS_LEFT,
-            10,
-            17,
-            70,
-            20,
-            EventList_hwnd,
-            NULL,
-            hInstance,
-            NULL);
-
-        HWND name_hwnd = CreateWindowExW(
-            0,
-            L"STATIC",
-            NULL,
-            WS_CHILD | WS_VISIBLE | SS_RIGHT,
-            320,
-            17,
-            200,
-            20,
-            EventList_hwnd,
-            NULL,
-            hInstance,
-            NULL);
-
-        swprintf_s(payer_name, 6 + NAME_LEN, L"결제자: %ls", name);
-        SetWindowTextW(name_hwnd, payer_name);
-        SetWindowTextW(title_hwnd, title);
 
         EventList[i] = EventList_hwnd;
     }
@@ -1183,7 +1199,7 @@ HWND GroupManagePage(HINSTANCE hInstance, HWND parent) { // 그룹 관리 페이
 
     EventListContent_hwnd = CreateWindowExW(
         0,
-        L"STATIC",
+        L"EventContent_Class",
         NULL,
         WS_CHILD | WS_VISIBLE,
         0,
@@ -1336,8 +1352,8 @@ void LoadPayer(void) { // 대표 결제자 드롭다운으로 전체 멤버 목�
     }
 }
 
-int SubmitEvent(void) { // 지출 등록 입력값 검증 및 create_event 호출
-    if (event_count >= MAX_EVENTS) {
+int SubmitEvent(void) { // 지출 등록 입력값 검증 및 create_event / update_event 호출
+    if (editing_event_idx == -1 && event_count >= MAX_EVENTS) {
         MessageBoxW(main_hwnd, L"지출 내역을 더 이상 추가할 수 없습니다.", L"등록 오류",
                     MB_OK | MB_ICONWARNING);
         return 0;
@@ -1430,10 +1446,18 @@ int SubmitEvent(void) { // 지출 등록 입력값 검증 및 create_event 호�
         }
     }
 
-    if (!create_event(title, payer, members_idx, checks, costs)) {
-        MessageBoxW(main_hwnd, L"지출 등록에 실패하였습니다.", L"등록 오류",
-                    MB_OK | MB_ICONWARNING);
-        return 0;
+    if (editing_event_idx == -1) {
+        if (!create_event(title, payer, members_idx, checks, costs)) {
+            MessageBoxW(main_hwnd, L"지출 등록에 실패하였습니다.", L"등록 오류",
+                        MB_OK | MB_ICONWARNING);
+            return 0;
+        }
+    } else {
+        if (!update_event(editing_event_idx, title, payer, members_idx, checks, costs)) {
+            MessageBoxW(main_hwnd, L"지출 수정에 실패하였습니다.", L"수정 오류",
+                        MB_OK | MB_ICONWARNING);
+            return 0;
+        }
     }
 
     return 1;
@@ -1459,6 +1483,25 @@ void UpdateCostInputState(void) { // 자동 분배 체크 여부에 따라 전�
             ShowWindow(GetDlgItem(Contributor[i], 3008), SW_SHOW);
         }
     }
+}
+
+void LoadEventToForm(int idx) { // 기존 이벤트 내용을 지출 등록 폼에 채우기
+    wchar_t wtitle[TITLE_LEN];
+    wchar_t cost_text[20];
+
+    MultiByteToWideChar(CP_UTF8, 0, events[idx].title, -1, wtitle, TITLE_LEN);
+    SetWindowTextW(GetDlgItem(EventRegisterPage_hwnd, 3001), wtitle);
+    SendMessageW(Payer_hwnd, CB_SETCURSEL, events[idx].payer, 0);
+
+    for (int i = 0; i < member_count; i++) {
+        if (events[idx].participants[i] == 1) {
+            SendMessageW(GetDlgItem(Contributor[i], 3006), BM_SETCHECK, BST_CHECKED, 0);
+            swprintf_s(cost_text, 20, L"%d", events[idx].costs[i]);
+            SetWindowTextW(GetDlgItem(Contributor[i], 3007), cost_text);
+        }
+    }
+
+    SetWindowTextW(GetDlgItem(EventRegisterPage_hwnd, 3003), L"수정");
 }
 
 int TitleSave(void) {
@@ -1497,6 +1540,7 @@ void ResetMemory(void) { //메모리 초기화 함수
 
     Member_index = 0;
     transfer_count = 0;  //main.c 내의 전역 변수 초기화
+    editing_event_idx = -1;
     
     memset(members, 0, sizeof(members));
     memset(events, 0, sizeof(events));
