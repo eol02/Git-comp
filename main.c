@@ -210,6 +210,24 @@ LRESULT CALLBACK Page_Proc( // 페이지 창 프로시저
                 UpdateCostInputState();
                 break;
 
+            case 3010:
+                if (editing_event_idx >= 0) {
+                    if (MessageBoxW(main_hwnd, L"이 지출 내역을 삭제하시겠습니까?", L"삭제 확인",
+                                    MB_YESNO | MB_ICONQUESTION) == IDYES) {
+                        if (delete_event(editing_event_idx)) {
+                            editing_event_idx = -1;
+                            DestroyWindow(EventRegisterPage_hwnd);
+                            EventRegisterPage_hwnd = NULL;
+                            LoadEventList(GetModuleHandleW(NULL), EventListContent_hwnd);
+                            ShowWindow(GroupManagePage_hwnd, SW_SHOW);
+                        } else {
+                            MessageBoxW(main_hwnd, L"지출 삭제에 실패하였습니다.", L"삭제 오류",
+                                        MB_OK | MB_ICONWARNING);
+                        }
+                    }
+                }
+                break;
+
             case 4002:
                 editing_event_idx = -1;
                 EventRegisterPage_hwnd = EventRegisterPage(GetModuleHandleW(NULL), main_hwnd);
@@ -1104,6 +1122,20 @@ HWND EventRegisterPage(HINSTANCE hInstance, HWND parent) { // 이벤트 등록 �
     CreateWindowExW(
         0,
         L"BUTTON",
+        L"삭제",
+        WS_CHILD | BS_PUSHBUTTON,
+        420,
+        690,
+        100,
+        35,
+        EventRegisterPage_hwnd,
+        (HMENU)3010,
+        hInstance,
+        NULL);
+
+    CreateWindowExW(
+        0,
+        L"BUTTON",
         L"뒤로가기",
         WS_VISIBLE | WS_CHILD | BS_PUSHBUTTON,
         50,
@@ -1502,6 +1534,7 @@ void LoadEventToForm(int idx) { // 기존 이벤트 내용을 지출 등록 폼�
     }
 
     SetWindowTextW(GetDlgItem(EventRegisterPage_hwnd, 3003), L"수정");
+    ShowWindow(GetDlgItem(EventRegisterPage_hwnd, 3010), SW_SHOW);
 }
 
 int TitleSave(void) {
