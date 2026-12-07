@@ -1158,6 +1158,38 @@ HWND EventRegisterPage(HINSTANCE hInstance, HWND parent) { // 이벤트 등록 �
         hInstance,
         NULL);
 
+    HWND DiscountType_hwnd = CreateWindowExW(
+        WS_EX_CLIENTEDGE,
+        L"COMBOBOX",
+        NULL,
+        WS_VISIBLE | WS_CHILD | CBS_DROPDOWNLIST | WS_VSCROLL | WS_BORDER,
+        50,
+        690,
+        110,
+        100,
+        EventRegisterPage_hwnd,
+        (HMENU)3011,
+        hInstance,
+        NULL);
+
+    SendMessageW(DiscountType_hwnd, CB_ADDSTRING, 0, (LPARAM)L"정액(원)");
+    SendMessageW(DiscountType_hwnd, CB_ADDSTRING, 0, (LPARAM)L"정률(%)");
+    SendMessageW(DiscountType_hwnd, CB_SETCURSEL, 0, 0);
+
+    CreateWindowExW(
+        WS_EX_CLIENTEDGE,
+        L"EDIT",
+        NULL,
+        WS_VISIBLE | WS_CHILD | ES_AUTOHSCROLL | WS_BORDER | ES_NUMBER,
+        170,
+        690,
+        180,
+        25,
+        EventRegisterPage_hwnd,
+        (HMENU)3012,
+        hInstance,
+        NULL);
+
     CreateWindowExW(
         0,
         L"BUTTON",
@@ -1263,6 +1295,20 @@ HWND EventRegisterPage(HINSTANCE hInstance, HWND parent) { // 이벤트 등록 �
         WS_CHILD | WS_VISIBLE | SS_LEFT,
         520,
         374,
+        70,
+        20,
+        EventRegisterPage_hwnd,
+        NULL,
+        hInstance,
+        NULL);
+
+    CreateWindowExW(
+        0,
+        L"STATIC",
+        L"할인",
+        WS_CHILD | WS_VISIBLE | SS_LEFT,
+        60,
+        670,
         70,
         20,
         EventRegisterPage_hwnd,
@@ -1528,6 +1574,48 @@ int SubmitEvent(void) { // 지출 등록 입력값 검증 및 create_event / upd
             MessageBoxW(main_hwnd, L"참여자를 1명 이상 선택해주세요.", L"입력 오류",
                         MB_OK | MB_ICONWARNING);
             return 0;
+        }
+    }
+
+    HWND discount_val_hwnd = GetDlgItem(EventRegisterPage_hwnd, 3012);
+    if (GetWindowTextLengthW(discount_val_hwnd) > 0) {
+        BOOL discount_ok = FALSE;
+        int discount_value = (int)GetDlgItemInt(EventRegisterPage_hwnd, 3012, &discount_ok, FALSE);
+        if (!discount_ok || discount_value < 0) {
+            MessageBoxW(main_hwnd, L"할인 값을 올바르게 입력해주세요.", L"입력 오류",
+                        MB_OK | MB_ICONWARNING);
+            return 0;
+        }
+
+        if (discount_value > 0) {
+            int discount_sel = (int)SendMessageW(GetDlgItem(EventRegisterPage_hwnd, 3011), CB_GETCURSEL, 0, 0);
+            int discount_type = 0;
+            if (discount_sel == 0) {
+                discount_type = 1; // 정액 할인
+            } else if (discount_sel == 1) {
+                discount_type = 2; // 정률 할인
+            } else {
+                MessageBoxW(main_hwnd, L"할인 방식을 선택해주세요.", L"입력 오류",
+                            MB_OK | MB_ICONWARNING);
+                return 0;
+            }
+
+            if (discount_type == 2 && discount_value > 100) {
+                MessageBoxW(main_hwnd, L"정률 할인은 100% 이하로 입력해주세요.", L"입력 오류",
+                            MB_OK | MB_ICONWARNING);
+                return 0;
+            }
+
+            if (totalDiscount(costs, checks, discount_type, discount_value) != 0) {
+                if (discount_type == 1) {
+                    MessageBoxW(main_hwnd, L"할인 금액은 총 지출 금액 이하로 입력해주세요.", L"입력 오류",
+                                MB_OK | MB_ICONWARNING);
+                } else {
+                    MessageBoxW(main_hwnd, L"할인을 적용할 수 없습니다. 지출 금액을 확인해주세요.", L"입력 오류",
+                                MB_OK | MB_ICONWARNING);
+                }
+                return 0;
+            }
         }
     }
 
