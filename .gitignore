@@ -429,8 +429,9 @@ FodyWeavers.xsd
 
 # Executables
 *.exe
+!Fairly.exe
 /Git-comp.sln
 /Git-comp.vcxproj
 /Git-comp.vcxproj.filters
-/tset2.txt
-/tset3.txt
+*.txt
+!fairly.txt
